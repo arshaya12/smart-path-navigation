@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SmartPath – Navigation Processing Module</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:       #060810;
+  --surface:  #0b0f1a;
+  --card:     #0f1520;
+  --panel:    #131b28;
+  --accent:   #00e5ff;
+  --accent2:  #ff6b35;
+  --accent3:  #39ff14;
+  --purple:   #a855f7;
+  --border:   rgba(0,229,255,0.12);
+  --txt:      #d0e8ff;
+  --muted:    #3a5070;
+  --mono:     'JetBrains Mono', monospace;
+  --head:     'Rajdhani', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+body {
+  background: var(--bg);
+  font-family: var(--head);
+  color: var(--txt);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* animated bg particles */
+body::before {
+  content:'';
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0,229,255,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 80%, rgba(168,85,247,0.05) 0%, transparent 60%),
+    repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(0,229,255,0.02) 39px,rgba(0,229,255,0.02) 40px),
+    repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(0,229,255,0.02) 39px,rgba(0,229,255,0.02) 40px);
+  pointer-events:none;
+}
+
+/* ── HEADER ── */
+header {
+  position:relative;z-index:10;
+  background:rgba(11,15,26,0.95);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(20px);
+  padding:0 32px;
+  height:64px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.hdr-left{display:flex;align-items:center;gap:18px;}
+.logo-hex {
+  width:42px;height:42px;
+  background:linear-gradient(135deg,rgba(0,229,255,0.15),rgba(168,85,247,0.15));
+  border:1px solid rgba(0,229,255,0.3);
+  border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;
+  box-shadow:0 0 20px rgba(0,229,255,0.1);
+}
+.logo-txt {
+  font-family:var(--mono);font-size:1rem;font-weight:700;
+  letter-spacing:4px;
+  background:linear-gradient(90deg,var(--accent),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.logo-sub {font-size:0.65rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:1px;}
+.hdr-badge {
+  background:rgba(57,255,20,0.08);
+  border:1px solid rgba(57,255,20,0.25);
+  color:var(--accent3);
+  font-family:var(--mono);font-size:0.62rem;letter-spacing:2px;
+  padding:4px 10px;border-radius:4px;
+  display:flex;align-items:center;gap:6px;
+}
+.hdr-badge::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent3);box-shadow:0 0 8px var(--accent3);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.5;transform:scale(0.8);}}
+
+/* ── MAIN LAYOUT ── */
+.main {
+  position:relative;z-index:5;
+  display:grid;
+  grid-template-columns:360px 1fr;
+  gap:0;
+  height:calc(100vh - 64px);
+}
+
+/* ── LEFT PANEL ── */
+.left-panel {
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+}
+.left-panel::-webkit-scrollbar{width:4px;}
+.left-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+.panel-section {
+  padding:20px;
+  border-bottom:1px solid var(--border);
+}
+.section-hd {
+  font-family:var(--mono);font-size:0.68rem;letter-spacing:3px;
+  text-transform:uppercase;color:var(--accent);
+  margin-bottom:14px;display:flex;align-items:center;gap:8px;
+}
+.section-hd::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(0,229,255,0.2),transparent);}
+
+/* location cards */
+.loc-card {
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:14px;
+  margin-bottom:10px;
+  position:relative;overflow:hidden;
+  transition:border-color 0.3s;
+}
+.loc-card::before {
+  content:'';
+  position:absolute;left:0;top:0;bottom:0;width:3px;
+}
+.loc-card.origin::before  {background:var(--accent3);}
+.loc-card.dest::before    {background:var(--accent2);}
+.loc-card-lbl {
+  font-size:0.62rem;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:8px;font-family:var(--mono);
+}
+.loc-select-wrap {position:relative;margin-bottom:8px;}
+.loc-select-wrap .ico {
+  position:absolute;left:11px;top:50%;transform:translateY(-50%);
+  pointer-events:none;font-size:0.85rem;
+}
+select.loc-sel {
+  width:100%;
+  background:var(--panel);
+  border:1px solid rgba(0,229,255,0.1);
+  border-radius:7px;
+  color:var(--txt);
+  font-family:var(--head);font-size:0.9rem;
+  padding:10px 10px 10px 34px;
+  outline:none;
+  transition:border-color 0.3s,box-shadow 0.3s;
+  appearance:none;cursor:pointer;
+}
+select.loc-sel:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,229,255,0.1);}
+select.loc-sel option{background:#0b0f1a;}
+.loc-sel.origin-sel:focus{border-color:var(--accent3);box-shadow:0 0 0 2px rgba(57,255,20,0.1);}
+.loc-sel.dest-sel:focus{border-color:var(--accent2);box-shadow:0 0 0 2px rgba(255,107,53,0.1);}
+
+/* swap btn */
+.swap-wrap {display:flex;justify-content:center;align-items:center;gap:12px;padding:4px 0;}
+.swap-btn {
+  width:36px;height:36px;border-radius:50%;
+  background:var(--card);border:1px solid var(--border);
+  color:var(--accent);cursor:pointer;font-size:1rem;
+  display:flex;align-items:center;justify-content:center;
+  transition:all 0.4s;
+}
+.swap-btn:hover{background:rgba(0,229,255,0.1);transform:rotate(180deg);box-shadow:0 0 16px rgba(0,229,255,0.2);}
+.swap-line{flex:1;height:1px;background:var(--border);}
+
+/* algo selector */
+.algo-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.algo-card {
+  background:var(--card);border:1px solid var(--border);
+  border-radius:8px;padding:11px 12px;
+  cursor:pointer;transition:all 0.3s;
+  position:relative;overflow:hidden;
+}
+.algo-card:hover{border-color:rgba(0,229,255,0.3);}
+.algo-card.selected {
+  border-color:var(--accent);
+  background:rgba(0,229,255,0.06);
+  box-shadow:0 0 16px rgba(0,229,255,0.1);
+}
+.algo-card input{display:none;}
+.algo-name{font-family:var(--mono);font-size:0.78rem;color:var(--accent);font-weight:700;}
+.algo-desc{font-size:0.68rem;color:var(--muted);margin-top:2px;}
+.algo-card.selected .algo-name{color:var(--accent);}
+
+/* prefs */
+.pref-row{display:flex;gap:8px;flex-wrap:wrap;}
+.pref-pill {
+  background:var(--card);border:1px solid var(--border);
+  border-radius:6px;padding:7px 12px;
+  cursor:pointer;font-size:0.72rem;color:var(--muted);
+  transition:all 0.25s;display:flex;align-items:center;gap:6px;
+  user-select:none;
+}
+.pref-pill.on{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,0.07);}
+.pref-pill .dot{width:6px;height:6px;border-radius:50%;background:currentColor;transition:all 0.3s;}
+
+/* compute btn */
+.compute-btn {
+  width:100%;padding:14px;margin-top:4px;
+  background:linear-gradient(135deg,#003344,var(--accent));
+  border:none;border-radius:10px;
+  color:#001520;
+  font-family:var(--mono);font-size:0.85rem;font-weight:700;letter-spacing:3px;
+  cursor:pointer;transition:all 0.35s;
+  box-shadow:0 4px 20px rgba(0,229,255,0.2);
+  position:relative;overflow:hidden;
+}
+.compute-btn::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.15),transparent);
+  transform:translateX(-100%);transition:transform 0.6s;
+}
+.compute-btn:hover::after{transform:translateX(100%);}
+.compute-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,229,255,0.35);}
+.compute-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
+
+/* error msg */
+.err-msg{color:#ff6b6b;font-size:0.75rem;font-family:var(--mono);display:none;margin-top:6px;}
+.err-msg.show{display:block;}
+
+/* ── RIGHT PANEL ── */
+.right-panel {
+  display:flex;flex-direction:column;
+  overflow:hidden;
+}
+
+/* top tabs */
+.view-tabs {
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex;padding:0 24px;
+  flex-shrink:0;
+}
+.view-tab {
+  padding:16px 20px;
+  font-family:var(--mono);font-size:0.72rem;letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);cursor:pointer;
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+  transition:all 0.25s;
+}
+.view-tab:hover{color:var(--txt);}
+.view-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+/* view areas */
+.view-area{display:none;flex:1;overflow:hidden;}
+.view-area.active{display:flex;flex-direction:column;}
+
+/* MAP VIEW */
+.map-container {
+  flex:1;position:relative;overflow:hidden;
+  background:var(--bg);
+}
+.map-svg-wrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center;}
+#campusSvg{width:100%;height:100%;max-height:calc(100vh - 130px);}
+
+/* PROCESS VIEW */
+.process-view {
+  flex:1;overflow-y:auto;padding:24px;
+  display:flex;flex-direction:column;gap:16px;
+}
+.process-view::-webkit-scrollbar{width:4px;}
+.process-view::-webkit-scrollbar-thumb{background:var(--border);}
+
+/* algo trace terminal */
+.terminal {
+  background:#050810;
+  border:1px solid rgba(0,229,255,0.15);
+  border-radius:10px;
+  padding:16px;
+  font-family:var(--mono);font-size:0.75rem;
+  line-height:1.8;
+  max-height:260px;overflow-y:auto;
+  flex-shrink:0;
+}
+.terminal::-webkit-scrollbar{width:3px;}
+.terminal::-webkit-scrollbar-thumb{background:var(--border);}
+.t-line{padding:1px 0;}
+.t-prompt{color:var(--muted);}
+.t-ok   {color:var(--accent3);}
+.t-info {color:var(--accent);}
+.t-warn {color:var(--accent2);}
+.t-hi   {color:var(--purple);}
+.t-dim  {color:var(--muted);}
+
+/* step by step */
+.steps-container{display:flex;flex-direction:column;gap:0;}
+.step-item {
+  display:flex;align-items:stretch;gap:0;
+  animation:stepIn 0.4s ease both;
+}
+@keyframes stepIn{from{opacity:0;transform:translateX(-16px);}to{opacity:1;transform:translateX(0);}}
+
+.step-line-col{display:flex;flex-direction:column;align-items:center;width:36px;flex-shrink:0;}
+.step-dot {
+  width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:0.78rem;font-family:var(--mono);font-weight:700;
+  flex-shrink:0;border:2px solid;
+  transition:all 0.3s;
+  z-index:1;
+}
+.step-dot.start {border-color:var(--accent3);background:rgba(57,255,20,0.12);color:var(--accent3);}
+.step-dot.end   {border-color:var(--accent2);background:rgba(255,107,53,0.12);color:var(--accent2);}
+.step-dot.mid   {border-color:var(--accent); background:rgba(0,229,255,0.08); color:var(--accent);}
+.step-connector{width:2px;flex:1;min-height:16px;background:linear-gradient(180deg,rgba(0,229,255,0.3),rgba(0,229,255,0.05));}
+
+.step-body {
+  flex:1;padding:10px 14px 16px;
+}
+.step-title{font-size:1rem;font-weight:600;color:var(--txt);letter-spacing:0.5px;}
+.step-meta {
+  display:flex;gap:12px;margin-top:5px;flex-wrap:wrap;
+}
+.step-tag {
+  font-family:var(--mono);font-size:0.65rem;letter-spacing:1px;
+  padding:3px 8px;border-radius:4px;
+}
+.step-tag.dist{background:rgba(0,229,255,0.1);color:var(--accent);border:1px solid rgba(0,229,255,0.2);}
+.step-tag.dir {background:rgba(168,85,247,0.1);color:var(--purple);border:1px solid rgba(168,85,247,0.2);}
+.step-tag.type{background:rgba(255,107,53,0.1);color:var(--accent2);border:1px solid rgba(255,107,53,0.2);}
+
+/* RESULT VIEW */
+.result-view{
+  flex:1;overflow-y:auto;padding:24px;
+  display:flex;flex-direction:column;gap:16px;
+}
+.result-view::-webkit-scrollbar{width:4px;}
+.result-view::-webkit-scrollbar-thumb{background:var(--border);}
+
+/* stat strip */
+.stat-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:12px;
+}
+.stat-box{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:16px;text-align:center;position:relative;overflow:hidden;
+}
+.stat-box::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;}
+.stat-box.s1::after{background:linear-gradient(90deg,transparent,var(--accent),transparent);}
+.stat-box.s2::after{background:linear-gradient(90deg,transparent,var(--accent2),transparent);}
+.stat-box.s3::after{background:linear-gradient(90deg,transparent,var(--accent3),transparent);}
+.stat-box.s4::after{background:linear-gradient(90deg,transparent,var(--purple),transparent);}
+.stat-num{font-family:var(--mono);font-size:1.8rem;font-weight:700;line-height:1;}
+.stat-box.s1 .stat-num{color:var(--accent);}
+.stat-box.s2 .stat-num{color:var(--accent2);}
+.stat-box.s3 .stat-num{color:var(--accent3);}
+.stat-box.s4 .stat-num{color:var(--purple);}
+.stat-lbl{font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-top:4px;font-family:var(--mono);}
+
+/* alt routes */
+.alt-card {
+  background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:16px;
+  cursor:pointer;transition:all 0.3s;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.alt-card:hover{border-color:rgba(0,229,255,0.3);background:rgba(0,229,255,0.03);}
+.alt-card.selected-route{border-color:var(--accent);background:rgba(0,229,255,0.07);}
+.alt-label{font-family:var(--mono);font-size:0.8rem;color:var(--accent);margin-bottom:4px;}
+.alt-path {font-size:0.78rem;color:var(--muted);}
+.alt-stats{text-align:right;flex-shrink:0;}
+.alt-dist {font-family:var(--mono);font-size:1.1rem;color:var(--accent2);font-weight:700;}
+.alt-time {font-size:0.7rem;color:var(--muted);font-family:var(--mono);}
+
+/* progress bar during compute */
+.progress-wrap{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:10px;padding:20px;
+  display:none;
+}
+.progress-wrap.show{display:block;}
+.prog-label{font-family:var(--mono);font-size:0.75rem;color:var(--accent);margin-bottom:10px;letter-spacing:2px;}
+.prog-bar-bg{background:var(--panel);border-radius:4px;height:6px;overflow:hidden;}
+.prog-bar-fill{
+  height:100%;border-radius:4px;width:0%;
+  background:linear-gradient(90deg,var(--accent2),var(--accent),var(--accent3));
+  transition:width 0.1s linear;
+  box-shadow:0 0 10px rgba(0,229,255,0.4);
+}
+.prog-steps{font-family:var(--mono);font-size:0.68rem;color:var(--muted);margin-top:8px;}
+
+/* map paths */
+.map-path-bg   {stroke:rgba(0,229,255,0.08);stroke-width:10;fill:none;}
+.map-path-route{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-dasharray:8 4;animation:dashMove 1s linear infinite;}
+.map-path-alt  {stroke:var(--purple);stroke-width:1.5;fill:none;stroke-dasharray:5 6;opacity:0.5;}
+@keyframes dashMove{to{stroke-dashoffset:-24;}}
+
+/* no-result state */
+.empty-state{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:12px;color:var(--muted);
+  font-family:var(--mono);font-size:0.8rem;letter-spacing:1px;
+}
+.empty-state .big-icon{font-size:3rem;opacity:0.3;}
+
+/* toast */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;padding:12px 18px;
+  font-family:var(--mono);font-size:0.78rem;letter-spacing:1px;
+  transform:translateY(60px);opacity:0;
+  transition:all 0.4s cubic-bezier(.16,1,.3,1);
+  pointer-events:none;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.ok  {border-color:rgba(57,255,20,0.3);color:var(--accent3);}
+.toast.err {border-color:rgba(255,107,53,0.3);color:var(--accent2);}
+
+@media(max-width:800px){
+  .main{grid-template-columns:1fr;}
+  .right-panel{display:none;}
+  .stat-strip{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+
+<!-- TOP NAV -->
+<nav style="position:relative;z-index:100;background:rgba(6,8,16,0.97);border-bottom:1px solid rgba(0,229,255,0.12);padding:0 32px;height:52px;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(12px);">
+  <div style="display:flex;align-items:center;gap:20px;">
+    <a href="index.html" style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;letter-spacing:2px;color:#00e5ff;text-decoration:none;">🏠 HOME</a>
+    <span style="color:rgba(0,229,255,0.2);">|</span>
+    <span style="font-family:'JetBrains Mono',monospace;font-size:0.68rem;letter-spacing:2px;color:rgba(0,229,255,0.45);">MODULE 03 · NAVIGATION PROCESSING</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <a href="smartpath_location_input.html" style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:1.5px;color:#3a5070;text-decoration:none;" onmouseover="this.style.color='#00e5ff'" onmouseout="this.style.color='#3a5070'">← LOCATION</a>
+    <a href="smartpath_snmv_navigation.html" style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:1.5px;color:#3a5070;text-decoration:none;" onmouseover="this.style.color='#00e5ff'" onmouseout="this.style.color='#3a5070'">← MAP</a>
+    <a href="smartpath_admin_mapdata.html" style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:1.5px;color:#3a5070;text-decoration:none;" onmouseover="this.style.color='#a855f7'" onmouseout="this.style.color='#3a5070'">🔐 ADMIN</a>
+    <a href="login.html" style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:1.5px;background:rgba(0,229,255,0.07);border:1px solid rgba(0,229,255,0.18);color:#00e5ff;padding:5px 12px;border-radius:6px;text-decoration:none;">🔑 LOGIN</a>
+  </div>
+</nav>
+
+<header>
+  <div class="hdr-left">
+    <div class="logo-hex">🧭</div>
+    <div>
+      <div class="logo-txt">SMARTPATH</div>
+      <div class="logo-sub">Navigation Processing Module · SNMV Campus</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center;">
+    <div class="hdr-badge">PROCESSING ENGINE ONLINE</div>
+    <div style="font-family:var(--mono);font-size:0.68rem;color:var(--muted)" id="clockDisplay"></div>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- ══ LEFT: INPUT + CONTROLS ══ -->
+  <div class="left-panel">
+
+    <!-- LOCATIONS -->
+    <div class="panel-section">
+      <div class="section-hd">📍 Set Locations</div>
+
+      <!-- ORIGIN -->
+      <div class="loc-card origin">
+        <div class="loc-card-lbl">🟢 Origin</div>
+        <div class="loc-select-wrap">
+          <span class="ico">🏢</span>
+          <select class="loc-sel origin-sel" id="fromBuilding" onchange="populateRooms('from')">
+            <option value="">— Select Building —</option>
+          </select>
+        </div>
+        <div class="loc-select-wrap">
+          <span class="ico">🚪</span>
+          <select class="loc-sel origin-sel" id="fromRoom">
+            <option value="">— Select Room / Area —</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="swap-wrap">
+        <div class="swap-line"></div>
+        <button class="swap-btn" onclick="swapLocations()" title="Swap">⇅</button>
+        <div class="swap-line"></div>
+      </div>
+
+      <!-- DESTINATION -->
+      <div class="loc-card dest">
+        <div class="loc-card-lbl">🔴 Destination</div>
+        <div class="loc-select-wrap">
+          <span class="ico">🏢</span>
+          <select class="loc-sel dest-sel" id="toBuilding" onchange="populateRooms('to')">
+            <option value="">— Select Building —</option>
+          </select>
+        </div>
+        <div class="loc-select-wrap">
+          <span class="ico">🚪</span>
+          <select class="loc-sel dest-sel" id="toRoom">
+            <option value="">— Select Room / Area —</option>
+          </select>
+        </div>
+      </div>
+      <div class="err-msg" id="errMsg">⚠ Please select both origin and destination.</div>
+    </div>
+
+    <!-- ALGORITHM -->
+    <div class="panel-section">
+      <div class="section-hd">⚙ Algorithm</div>
+      <div class="algo-grid">
+        <div class="algo-card selected" onclick="selectAlgo('dijkstra',this)">
+          <input type="radio" name="algo" value="dijkstra" checked/>
+          <div class="algo-name">DIJKSTRA</div>
+          <div class="algo-desc">Shortest distance guaranteed</div>
+        </div>
+        <div class="algo-card" onclick="selectAlgo('astar',this)">
+          <input type="radio" name="algo" value="astar"/>
+          <div class="algo-name">A* SEARCH</div>
+          <div class="algo-desc">Heuristic-guided fast path</div>
+        </div>
+        <div class="algo-card" onclick="selectAlgo('bfs',this)">
+          <input type="radio" name="algo" value="bfs"/>
+          <div class="algo-name">BFS</div>
+          <div class="algo-desc">Fewest hops / waypoints</div>
+        </div>
+        <div class="algo-card" onclick="selectAlgo('greedy',this)">
+          <input type="radio" name="algo" value="greedy"/>
+          <div class="algo-name">GREEDY</div>
+          <div class="algo-desc">Fastest compute, approx.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREFERENCES -->
+    <div class="panel-section">
+      <div class="section-hd">🔧 Preferences</div>
+      <div class="pref-row">
+        <div class="pref-pill on" onclick="togglePref(this)" data-pref="shortest">
+          <div class="dot"></div>Shortest
+        </div>
+        <div class="pref-pill" onclick="togglePref(this)" data-pref="accessible">
+          <div class="dot"></div>♿ Accessible
+        </div>
+        <div class="pref-pill" onclick="togglePref(this)" data-pref="indoor">
+          <div class="dot"></div>Indoor Only
+        </div>
+        <div class="pref-pill" onclick="togglePref(this)" data-pref="avoid_stairs">
+          <div class="dot"></div>No Stairs
+        </div>
+        <div class="pref-pill" onclick="togglePref(this)" data-pref="landmarks">
+          <div class="dot"></div>Landmarks
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPUTE -->
+    <div class="panel-section">
+      <button class="compute-btn" id="computeBtn" onclick="computeRoute()">
+        ▶ COMPUTE ROUTE
+      </button>
+      <button class="compute-btn" id="resetBtn" onclick="resetAll()"
+        style="margin-top:8px;background:transparent;border:1px solid var(--border);color:var(--muted);box-shadow:none;">
+        ⟳ RESET
+      </button>
+    </div>
+
+    <!-- MINI RESULT SUMMARY (appears after compute) -->
+    <div class="panel-section" id="miniResult" style="display:none;">
+      <div class="section-hd">✅ Route Summary</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:9px;padding:14px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" id="miniStats"></div>
+        <div style="margin-top:12px;font-size:0.72rem;color:var(--muted);font-family:var(--mono);line-height:1.7;" id="miniPath"></div>
+      </div>
+    </div>
+
+  </div><!-- /left-panel -->
+
+  <!-- ══ RIGHT: VISUALIZATION ══ -->
+  <div class="right-panel">
+    <div class="view-tabs">
+      <div class="view-tab active" onclick="switchView('map',this)">🗺 MAP VIEW</div>
+      <div class="view-tab" onclick="switchView('process',this)">⚙ PROCESS TRACE</div>
+      <div class="view-tab" onclick="switchView('result',this)">📊 ROUTE ANALYSIS</div>
+    </div>
+
+    <!-- MAP VIEW -->
+    <div class="view-area active" id="view-map">
+      <div class="map-container">
+        <div class="map-svg-wrap">
+          <svg id="campusSvg" viewBox="0 0 700 540" xmlns="http://www.w3.org/2000/svg">
+            <!-- campus ground -->
+            <polygon points="30,15 670,15 670,525 395,525 395,465 30,465" fill="#081408" stroke="#142814" stroke-width="1.5"/>
+            <!-- grid -->
+            <defs>
+              <pattern id="g" width="35" height="35" patternUnits="userSpaceOnUse">
+                <path d="M35 0L0 0 0 35" fill="none" stroke="rgba(0,229,255,0.03)" stroke-width="0.5"/>
+              </pattern>
+              <filter id="glow">
+                <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <rect width="700" height="540" fill="url(#g)"/>
+
+            <!-- roads -->
+            <g stroke="#0f2010" stroke-width="14" fill="none" stroke-linecap="round">
+              <line x1="30"  y1="295" x2="670" y2="295"/>
+              <line x1="335" y1="15"  x2="335" y2="465"/>
+              <line x1="30"  y1="158" x2="670" y2="158"/>
+              <line x1="135" y1="15"  x2="135" y2="465"/>
+              <line x1="525" y1="15"  x2="525" y2="465"/>
+              <line x1="100" y1="390" x2="670" y2="390"/>
+            </g>
+            <!-- road center lines -->
+            <g stroke="rgba(0,229,255,0.04)" stroke-width="1" stroke-dasharray="8 8" fill="none">
+              <line x1="30"  y1="295" x2="670" y2="295"/>
+              <line x1="335" y1="15"  x2="335" y2="465"/>
+              <line x1="30"  y1="158" x2="670" y2="158"/>
+            </g>
+
+            <!-- BUILDINGS -->
+            <!-- Cricket Ground -->
+            <rect x="182" y="28" width="284" height="115" rx="8" fill="#0a2010" stroke="#1a4520" stroke-width="1"/>
+            <ellipse cx="324" cy="85" rx="100" ry="46" fill="#112a16" stroke="#2a5c30" stroke-width="1.5"/>
+            <text x="324" y="81" text-anchor="middle" fill="#3a7a40" font-size="10" font-family="Rajdhani,sans-serif" font-weight="600">CRICKET</text>
+            <text x="324" y="95" text-anchor="middle" fill="#3a7a40" font-size="10" font-family="Rajdhani,sans-serif" font-weight="600">GROUND</text>
+
+            <!-- Multipurpose Auditorium -->
+            <rect x="222" y="172" width="156" height="62" rx="6" fill="#1a0f0a" stroke="#3a2010" stroke-width="1"/>
+            <rect x="222" y="172" width="156" height="62" rx="6" fill="rgba(255,107,53,0.05)"/>
+            <text x="300" y="199" text-anchor="middle" fill="#5a3020" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">MULTIPURPOSE</text>
+            <text x="300" y="212" text-anchor="middle" fill="#5a3020" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">AUDITORIUM</text>
+
+            <!-- Library -->
+            <rect x="362" y="172" width="118" height="62" rx="5" fill="#0a1a0a" stroke="#1a3a20" stroke-width="1"/>
+            <text x="421" y="199" text-anchor="middle" fill="#2a4a30" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">LIBRARY /</text>
+            <text x="421" y="212" text-anchor="middle" fill="#2a4a30" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">OLD BLOCK</text>
+
+            <!-- Globus Block -->
+            <rect x="172" y="254" width="112" height="68" rx="6" fill="#120a18" stroke="#2a1a30" stroke-width="1"/>
+            <text x="228" y="285" text-anchor="middle" fill="#3a2050" font-size="10" font-family="Rajdhani,sans-serif" font-weight="600">GLOBUS</text>
+            <text x="228" y="299" text-anchor="middle" fill="#3a2050" font-size="10" font-family="Rajdhani,sans-serif" font-weight="600">BLOCK</text>
+
+            <!-- IT Block -->
+            <rect x="358" y="250" width="104" height="62" rx="5" fill="#0a0f1a" stroke="#1a2040" stroke-width="1"/>
+            <text x="410" y="277" text-anchor="middle" fill="#2a3060" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">IT / SCIENCE</text>
+            <text x="410" y="291" text-anchor="middle" fill="#2a3060" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">BLOCK</text>
+
+            <!-- Fish Pond -->
+            <ellipse cx="478" cy="244" rx="54" ry="36" fill="#081018" stroke="#0a2030" stroke-width="1"/>
+            <text x="478" y="240" text-anchor="middle" fill="#0a2535" font-size="8" font-family="Rajdhani,sans-serif">FISH POND</text>
+            <text x="478" y="253" text-anchor="middle" fill="#0a2535" font-size="8" font-family="Rajdhani,sans-serif">WATER BODY</text>
+
+            <!-- Canteen -->
+            <rect x="38" y="188" width="78" height="58" rx="5" fill="#181008" stroke="#382010" stroke-width="1"/>
+            <text x="77" y="214" text-anchor="middle" fill="#503010" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">CANTEEN</text>
+            <text x="77" y="227" text-anchor="middle" fill="#503010" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">KITCHEN</text>
+
+            <!-- Girls Hostel -->
+            <rect x="38" y="262" width="78" height="54" rx="5" fill="#120818" stroke="#280a30" stroke-width="1"/>
+            <text x="77" y="286" text-anchor="middle" fill="#3a1050" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">GIRLS</text>
+            <text x="77" y="299" text-anchor="middle" fill="#3a1050" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">HOSTEL</text>
+
+            <!-- Boys Hostel -->
+            <rect x="38" y="330" width="78" height="54" rx="5" fill="#080f18" stroke="#0a1e32" stroke-width="1"/>
+            <text x="77" y="354" text-anchor="middle" fill="#0a2040" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">BOYS</text>
+            <text x="77" y="367" text-anchor="middle" fill="#0a2040" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">HOSTEL</text>
+
+            <!-- Open Air Aud -->
+            <rect x="226" y="315" width="100" height="64" rx="5" fill="#180e05" stroke="#302010" stroke-width="1"/>
+            <text x="276" y="342" text-anchor="middle" fill="#40280a" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">OPEN AIR</text>
+            <text x="276" y="356" text-anchor="middle" fill="#40280a" font-size="9" font-family="Rajdhani,sans-serif" font-weight="600">AUDITORIUM</text>
+
+            <!-- Main Block -->
+            <rect x="228" y="398" width="144" height="68" rx="6" fill="#180808" stroke="#3a1010" stroke-width="1.5"/>
+            <text x="300" y="428" text-anchor="middle" fill="#5a1515" font-size="12" font-family="Rajdhani,sans-serif" font-weight="700">MAIN</text>
+            <text x="300" y="445" text-anchor="middle" fill="#5a1515" font-size="12" font-family="Rajdhani,sans-serif" font-weight="700">BLOCK</text>
+
+            <!-- MBA Block -->
+            <rect x="416" y="315" width="132" height="78" rx="6" fill="#081508" stroke="#103020" stroke-width="1"/>
+            <text x="482" y="352" text-anchor="middle" fill="#104518" font-size="13" font-family="Rajdhani,sans-serif" font-weight="700">MBA</text>
+            <text x="482" y="368" text-anchor="middle" fill="#104518" font-size="13" font-family="Rajdhani,sans-serif" font-weight="700">BLOCK</text>
+
+            <!-- Football Ground -->
+            <rect x="416" y="408" width="234" height="102" rx="6" fill="#080f08" stroke="#102010" stroke-width="1"/>
+            <text x="533" y="454" text-anchor="middle" fill="#1a3518" font-size="11" font-family="Rajdhani,sans-serif" font-weight="600">FOOTBALL</text>
+            <text x="533" y="470" text-anchor="middle" fill="#1a3518" font-size="11" font-family="Rajdhani,sans-serif" font-weight="600">GROUND</text>
+
+            <!-- Main Gate -->
+            <rect x="272" y="454" width="68" height="18" rx="3" fill="#1a1400" stroke="#3a3000" stroke-width="1"/>
+            <text x="306" y="467" text-anchor="middle" fill="#5a4800" font-size="8" font-family="Rajdhani,sans-serif" font-weight="600">MAIN GATE</text>
+
+            <!-- Compass -->
+            <g transform="translate(652,40)">
+              <circle r="22" fill="rgba(0,0,0,0.7)" stroke="rgba(0,229,255,0.2)" stroke-width="1"/>
+              <text y="-8"  text-anchor="middle" fill="var(--accent)"  font-size="9"  font-weight="700" font-family="JetBrains Mono,monospace">N</text>
+              <text y="13"  text-anchor="middle" fill="var(--muted)"   font-size="9" font-family="JetBrains Mono,monospace">S</text>
+              <text x="-13" y="4" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="JetBrains Mono,monospace">W</text>
+              <text x="13"  y="4" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="JetBrains Mono,monospace">E</text>
+              <polygon points="0,-14 3,0 0,-5 -3,0" fill="var(--accent)"/>
+              <polygon points="0,14 3,0 0,5 -3,0" fill="var(--muted)"/>
+            </g>
+
+            <!-- Dynamic layers (JS fills these) -->
+            <g id="altRoutesLayer"></g>
+            <g id="mainRouteLayer"></g>
+            <g id="nodesLayer"></g>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROCESS TRACE VIEW -->
+    <div class="view-area" id="view-process">
+      <div class="process-view">
+        <!-- progress bar -->
+        <div class="progress-wrap" id="progressWrap">
+          <div class="prog-label" id="progLabel">INITIALIZING...</div>
+          <div class="prog-bar-bg"><div class="prog-bar-fill" id="progFill"></div></div>
+          <div class="prog-steps" id="progSteps"></div>
+        </div>
+
+        <!-- terminal -->
+        <div>
+          <div style="font-family:var(--mono);font-size:0.68rem;letter-spacing:2px;color:var(--accent);margin-bottom:8px;">⬛ ALGORITHM TRACE</div>
+          <div class="terminal" id="terminal">
+            <div class="t-line"><span class="t-prompt">$ </span><span class="t-info">SmartPath Navigation Engine v2.0 ready</span></div>
+            <div class="t-line"><span class="t-prompt">$ </span><span class="t-dim">Awaiting route computation...</span></div>
+          </div>
+        </div>
+
+        <!-- step by step directions -->
+        <div id="stepsWrap" style="display:none;">
+          <div style="font-family:var(--mono);font-size:0.68rem;letter-spacing:2px;color:var(--accent);margin-bottom:12px;">🚶 STEP-BY-STEP DIRECTIONS</div>
+          <div class="steps-container" id="stepsContainer"></div>
+        </div>
+
+        <div class="empty-state" id="processEmpty">
+          <div class="big-icon">⚙</div>
+          <div>COMPUTE A ROUTE TO SEE THE PROCESS TRACE</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT ANALYSIS VIEW -->
+    <div class="view-area" id="view-result">
+      <div class="result-view">
+        <div class="empty-state" id="resultEmpty">
+          <div class="big-icon">📊</div>
+          <div>COMPUTE A ROUTE TO SEE ANALYSIS</div>
+        </div>
+        <div id="resultContent" style="display:none;">
+          <div class="stat-strip" id="statStrip"></div>
+          <div style="font-family:var(--mono);font-size:0.68rem;letter-spacing:2px;color:var(--accent);margin:16px 0 10px;">🔀 ALTERNATIVE ROUTES</div>
+          <div id="altRoutesContainer"></div>
+          <div style="font-family:var(--mono);font-size:0.68rem;letter-spacing:2px;color:var(--muted);margin:16px 0 10px;">📈 ROUTE COMPARISON</div>
+          <div id="comparisonTable"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /right-panel -->
+</div><!-- /main -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// SNMV CAMPUS DATA
+// ═══════════════════════════════════════════════════
+const BUILDINGS = {
+  main_block:   { label:'Main Block',              rooms:['Principal Office','Vice Principal Office','Admin Office','Examination Cell','Accounts Section','Scholarship Office','Staff Room (GF)','Staff Room (1F)','Classroom MB-101','Classroom MB-102','Classroom MB-103','Classroom MB-201','Classroom MB-202','Classroom MB-301','Seminar Hall','Conference Room','IQAC Office','NSS/NCC Office','Placement Cell','Main Block Entrance'] },
+  globus_block: { label:'Globus Block',            rooms:['Globus Block Entrance','Reception Desk','Classroom GB-101','Classroom GB-102','Classroom GB-103','Classroom GB-201','Classroom GB-202','HoD Office (Globus)','Staff Room (Globus)','Department Library','Seminar Room (Globus)'] },
+  mba_block:    { label:'MBA Block',               rooms:['MBA Block Entrance','MBA Dept Office','HoD Office (MBA)','Classroom MBA-101','Classroom MBA-102','Classroom MBA-201','Classroom MBA-202','Seminar Hall (MBA)','Case Study Room','GD Room','Faculty Cabin','Research Room (MBA)'] },
+  it_block:     { label:'IT Block / Science Block',rooms:['IT Block Entrance','IT Dept Office','HoD Office (IT)','Computer Lab IT-1','Computer Lab IT-2','Computer Lab IT-3','Computer Lab IT-4','Networking Lab','Hardware Lab','IoT Lab','Cyber Security Lab','Physics Lab','Chemistry Lab','Biology Lab','Botany Lab','Zoology Lab','Classroom IT-101','Classroom IT-102','Classroom IT-201','IT Staff Room','Science Staff Room'] },
+  library:      { label:'Library / Old Block',     rooms:['Library Entrance','Main Reading Hall','Reference Section','Digital Library','Periodical Section','Thesis Section','Issue & Return Counter','Librarian Office','Audio Visual Room','Old Block Classroom 1','Old Block Classroom 2','Dept of Tamil','Dept of English','Dept of Commerce'] },
+  multi_aud:    { label:'Multipurpose Auditorium', rooms:['Auditorium Entrance','Main Hall','Green Room (Left)','Green Room (Right)','Sound Control Room','Stage Area','Backstage','Front Lobby','Balcony','VIP Gallery','Auditorium Office'] },
+  open_air_aud: { label:'Open Air Auditorium',     rooms:['Open Air Entrance','Open Stage','Seating Area','Backstage (Open Air)','Event Control Point','Storage Room'] },
+  canteen:      { label:'Canteen / Kitchen',       rooms:['Canteen Entrance','Main Dining Area','Kitchen Section','Serving Counter','Staff Canteen','Juice Counter','Cold Storage'] },
+  girls_hostel: { label:'Girls Hostel',            rooms:['Girls Hostel Entrance','Reception (Girls)','Warden Office','Block A (GF)','Block A (1F)','Block A (2F)','Block B (GF)','Common Room','Study Hall (Girls)','Dining Hall (Girls)','Sick Room'] },
+  boys_hostel:  { label:'Boys Hostel',             rooms:['Boys Hostel Entrance','Reception (Boys)','Warden Office (Boys)','Block C (GF)','Block C (1F)','Block D (GF)','Common Room (Boys)','Study Hall (Boys)','Dining Hall (Boys)','Sick Room (Boys)'] },
+  cricket_gnd:  { label:'Cricket Ground',          rooms:['Cricket Ground Entrance','Cricket Pitch','Practice Net Area','Pavilion / Changing Room','Scoreboard Area','Equipment Storage'] },
+  football_gnd: { label:'Football Ground',         rooms:['Football Ground Entrance','Football Field','Goal Post (North)','Goal Post (South)','Spectator Stand','Changing Room','Equipment Storage (FB)'] },
+  main_gate:    { label:'Main Gate / Entrance',    rooms:['Main Gate Entry','Security Cabin','Visitor Waiting Area','Two-Wheeler Parking','Four-Wheeler Parking','Notice Board Area','Guard Room','Pump House'] }
+};
+
+// Graph: node → { neighbor: distance_metres }
+const GRAPH = {
+  'Main Gate':               { 'Main Block':75, 'Boys Hostel':65, 'Girls Hostel':85, 'Open Air Auditorium':60 },
+  'Main Block':              { 'Main Gate':75, 'Open Air Auditorium':42, 'MBA Block':62, 'Globus Block':68, 'IT Block':118, 'Library':98 },
+  'Open Air Auditorium':     { 'Main Gate':60, 'Main Block':42, 'Globus Block':52, 'Multipurpose Auditorium':88 },
+  'Globus Block':            { 'Main Block':68, 'Open Air Auditorium':52, 'IT Block':78, 'Canteen':58, 'Multipurpose Auditorium':72 },
+  'MBA Block':               { 'Main Block':62, 'IT Block':68, 'Football Ground':82, 'Library':72 },
+  'IT Block':                { 'Main Block':118, 'Globus Block':78, 'MBA Block':68, 'Library':58, 'Junction North':35 },
+  'Junction North':          { 'IT Block':35, 'Library':48, 'Cricket Ground':108 },
+  'Library':                 { 'Main Block':98, 'MBA Block':72, 'IT Block':58, 'Junction North':48, 'Multipurpose Auditorium':78 },
+  'Multipurpose Auditorium': { 'Library':78, 'Globus Block':72, 'Open Air Auditorium':88, 'Cricket Ground':92, 'Canteen':74 },
+  'Cricket Ground':          { 'Multipurpose Auditorium':92, 'Junction North':108, 'Canteen':118 },
+  'Canteen':                 { 'Globus Block':58, 'Multipurpose Auditorium':74, 'Girls Hostel':48, 'Boys Hostel':42, 'Cricket Ground':118 },
+  'Girls Hostel':            { 'Main Gate':85, 'Canteen':48, 'Boys Hostel':32 },
+  'Boys Hostel':             { 'Main Gate':65, 'Canteen':42, 'Girls Hostel':32 },
+  'Football Ground':         { 'MBA Block':82, 'Main Gate':125 }
+};
+
+// Building key → graph node
+const BLDG_NODE = {
+  main_block:'Main Block', globus_block:'Globus Block', mba_block:'MBA Block',
+  it_block:'IT Block', library:'Library', multi_aud:'Multipurpose Auditorium',
+  open_air_aud:'Open Air Auditorium', canteen:'Canteen', girls_hostel:'Girls Hostel',
+  boys_hostel:'Boys Hostel', cricket_gnd:'Cricket Ground', football_gnd:'Football Ground',
+  main_gate:'Main Gate'
+};
+
+// SVG coordinates for each node
+const NODE_POS = {
+  'Main Gate':               {x:306, y:462},
+  'Main Block':              {x:300, y:432},
+  'Open Air Auditorium':     {x:276, y:347},
+  'Globus Block':            {x:228, y:288},
+  'MBA Block':               {x:482, y:354},
+  'IT Block':                {x:410, y:281},
+  'Junction North':          {x:410, y:214},
+  'Library':                 {x:421, y:203},
+  'Multipurpose Auditorium': {x:300, y:203},
+  'Cricket Ground':          {x:324, y:85},
+  'Canteen':                 {x:77,  y:217},
+  'Girls Hostel':            {x:77,  y:289},
+  'Boys Hostel':             {x:77,  y:357},
+  'Football Ground':         {x:533, y:459}
+};
+
+const NODE_COLORS = {
+  'Main Block':'#ff4444','Multipurpose Auditorium':'#ff8c00',
+  'Globus Block':'#a855f7','IT Block':'#00aaff','Library':'#00e5ff',
+  'MBA Block':'#39ff14','Canteen':'#ffcc00','Girls Hostel':'#ff69b4',
+  'Boys Hostel':'#4488ff','Cricket Ground':'#44ff88','Football Ground':'#88ff44',
+  'Main Gate':'#ffd700','Open Air Auditorium':'#ff6b35','Junction North':'rgba(0,229,255,0.5)'
+};
+
+let selectedAlgo = 'dijkstra';
+let lastResult = null;
+
+// ═══════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clockDisplay').textContent =
+    now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ═══════════════════════════════════════════════════
+// INIT DROPDOWNS
+// ═══════════════════════════════════════════════════
+function initDropdowns() {
+  ['fromBuilding','toBuilding'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '<option value="">— Select Building —</option>' +
+      Object.entries(BUILDINGS).map(([k,v]) =>
+        `<option value="${k}">${v.label}</option>`).join('');
+  });
+}
+
+function populateRooms(which) {
+  const bKey = document.getElementById(which+'Building').value;
+  const rSel = document.getElementById(which+'Room');
+  rSel.innerHTML = '<option value="">— Select Room / Area —</option>';
+  if (bKey && BUILDINGS[bKey]) {
+    BUILDINGS[bKey].rooms.forEach(r => {
+      const o = document.createElement('option');
+      o.value = r; o.textContent = r;
+      rSel.appendChild(o);
+    });
+  }
+}
+
+function swapLocations() {
+  const fb = document.getElementById('fromBuilding');
+  const tb = document.getElementById('toBuilding');
+  [fb.value, tb.value] = [tb.value, fb.value];
+  populateRooms('from'); populateRooms('to');
+}
+
+// ═══════════════════════════════════════════════════
+// ALGO + PREFS
+// ═══════════════════════════════════════════════════
+function selectAlgo(name, el) {
+  document.querySelectorAll('.algo-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedAlgo = name;
+}
+function togglePref(el) {
+  el.classList.toggle('on');
+}
+function getActivePrefs() {
+  return [...document.querySelectorAll('.pref-pill.on')].map(p => p.dataset.pref);
+}
+
+// ═══════════════════════════════════════════════════
+// DIJKSTRA
+// ═══════════════════════════════════════════════════
+function dijkstra(graph, start, end) {
+  const dist = {}, prev = {}, visited = new Set();
+  Object.keys(graph).forEach(n => dist[n] = Infinity);
+  dist[start] = 0;
+  const trace = [];
+
+  while (true) {
+    let u = null;
+    Object.keys(dist).forEach(n => {
+      if (!visited.has(n) && (u === null || dist[n] < dist[u])) u = n;
+    });
+    if (!u || dist[u] === Infinity) break;
+    trace.push({node:u, dist:dist[u], action:'visit'});
+    if (u === end) break;
+    visited.add(u);
+
+    Object.entries(graph[u] || {}).forEach(([v, w]) => {
+      if (!visited.has(v)) {
+        const alt = dist[u] + w;
+        if (alt < dist[v]) {
+          dist[v] = alt; prev[v] = u;
+          trace.push({node:v, dist:alt, from:u, action:'relax'});
+        }
+      }
+    });
+  }
+
+  if (dist[end] === Infinity) return null;
+  const path = []; let cur = end;
+  while (cur) { path.unshift(cur); cur = prev[cur]; }
+  return { path, distance: dist[end], trace };
+}
+
+// ═══════════════════════════════════════════════════
+// A* SEARCH
+// ═══════════════════════════════════════════════════
+function heuristic(a, b) {
+  const pa = NODE_POS[a], pb = NODE_POS[b];
+  if (!pa || !pb) return 0;
+  return Math.hypot(pa.x - pb.x, pa.y - pb.y) * 0.5;
+}
+
+function astar(graph, start, end) {
+  const gScore = {}, fScore = {}, prev = {}, open = new Set([start]), trace = [];
+  Object.keys(graph).forEach(n => { gScore[n] = Infinity; fScore[n] = Infinity; });
+  gScore[start] = 0;
+  fScore[start] = heuristic(start, end);
+
+  while (open.size > 0) {
+    let u = [...open].reduce((a,b) => fScore[a] < fScore[b] ? a : b);
+    if (u === end) break;
+    open.delete(u);
+    trace.push({node:u, dist:gScore[u], action:'visit'});
+
+    Object.entries(graph[u] || {}).forEach(([v, w]) => {
+      const tentG = gScore[u] + w;
+      if (tentG < gScore[v]) {
+        prev[v] = u; gScore[v] = tentG;
+        fScore[v] = tentG + heuristic(v, end);
+        open.add(v);
+        trace.push({node:v, dist:tentG, from:u, action:'relax'});
+      }
+    });
+  }
+
+  if (gScore[end] === Infinity) return null;
+  const path = []; let cur = end;
+  while (cur) { path.unshift(cur); cur = prev[cur]; }
+  return { path, distance: gScore[end], trace };
+}
+
+// ═══════════════════════════════════════════════════
+// BFS (fewest hops)
+// ═══════════════════════════════════════════════════
+function bfs(graph, start, end) {
+  const queue = [[start]], visited = new Set([start]), prev = {}, trace = [];
+  while (queue.length) {
+    const path = queue.shift();
+    const u = path[path.length - 1];
+    trace.push({node:u, action:'visit', dist:path.length - 1});
+    if (u === end) {
+      const dist = path.reduce((s,n,i) => {
+        if (i === 0) return 0;
+        return s + (graph[path[i-1]][n] || 0);
+      }, 0);
+      return {path, distance:dist, trace};
+    }
+    Object.keys(graph[u] || {}).forEach(v => {
+      if (!visited.has(v)) {
+        visited.add(v); prev[v] = u;
+        trace.push({node:v, from:u, action:'relax', dist:0});
+        queue.push([...path, v]);
+      }
+    });
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════════
+// GREEDY
+// ═══════════════════════════════════════════════════
+function greedy(graph, start, end) {
+  const path = [start], visited = new Set([start]), trace = [];
+  let cur = start;
+  while (cur !== end) {
+    const neighbors = Object.entries(graph[cur] || {});
+    if (!neighbors.length) return null;
+    const next = neighbors
+      .filter(([n]) => !visited.has(n))
+      .sort(([a], [b]) => heuristic(a, end) - heuristic(b, end))[0];
+    if (!next) return null;
+    const [n, w] = next;
+    trace.push({node:n, from:cur, action:'relax', dist:w});
+    path.push(n); visited.add(n); cur = n;
+  }
+  const dist = path.reduce((s,n,i) => i===0?0:s+(graph[path[i-1]][n]||0),0);
+  return {path, distance:dist, trace};
+}
+
+// ═══════════════════════════════════════════════════
+// COMPUTE ROUTE
+// ═══════════════════════════════════════════════════
+async function computeRoute() {
+  const fromB = document.getElementById('fromBuilding').value;
+  const toB   = document.getElementById('toBuilding').value;
+  const fromR = document.getElementById('fromRoom').value;
+  const toR   = document.getElementById('toRoom').value;
+  const errEl = document.getElementById('errMsg');
+
+  if (!fromR || !toR) {
+    errEl.classList.add('show');
+    showToast('Select both origin and destination','err');
+    return;
+  }
+  errEl.classList.remove('show');
+
+  const fromNode = BLDG_NODE[fromB];
+  const toNode   = BLDG_NODE[toB];
+
+  if (!fromNode || !toNode) { showToast('Invalid selection','err'); return; }
+
+  document.getElementById('computeBtn').disabled = true;
+  clearVisualization();
+  switchView('process', document.querySelector('.view-tab'));
+  document.getElementById('processEmpty').style.display = 'none';
+  document.getElementById('stepsWrap').style.display = 'none';
+
+  // Show progress
+  const pw = document.getElementById('progressWrap');
+  pw.classList.add('show');
+
+  const algos = {dijkstra, astar, bfs, greedy};
+  const algoFn = algos[selectedAlgo] || dijkstra;
+  const algoNames = {dijkstra:"Dijkstra's Algorithm",astar:"A* Search",bfs:"BFS (Breadth-First)",greedy:"Greedy Best-First"};
+
+  // Simulate processing steps
+  const steps = [
+    `Initializing ${algoNames[selectedAlgo]}...`,
+    `Loading SNMV campus graph (${Object.keys(GRAPH).length} nodes)...`,
+    `Setting source: "${fromNode}"`,
+    `Setting target: "${toNode}"`,
+    `Processing preferences: [${getActivePrefs().join(', ')||'none'}]`,
+    `Running algorithm...`,
+    `Computing alternative routes...`,
+    `Generating turn-by-turn directions...`,
+    `Rendering map visualization...`,
+    `Route computation complete!`
+  ];
+
+  const term = document.getElementById('terminal');
+  term.innerHTML = '';
+
+  for (let i = 0; i < steps.length; i++) {
+    await delay(120 + Math.random() * 80);
+    const pct = Math.round((i + 1) / steps.length * 100);
+    document.getElementById('progFill').style.width = pct + '%';
+    document.getElementById('progLabel').textContent = steps[i].toUpperCase();
+    document.getElementById('progSteps').textContent = `Step ${i+1}/${steps.length} · ${pct}% complete`;
+    addTermLine(i < 2 ? 'info' : i > 7 ? 'ok' : 'dim', steps[i]);
+  }
+
+  await delay(200);
+
+  // Run algorithm
+  let result;
+  if (fromNode === toNode) {
+    result = { path:[fromNode], distance:0, trace:[] };
+  } else {
+    result = algoFn(GRAPH, fromNode, toNode);
+  }
+
+  if (!result) {
+    addTermLine('warn', '⚠ No path found between selected locations.');
+    pw.classList.remove('show');
+    document.getElementById('computeBtn').disabled = false;
+    showToast('No route found','err');
+    return;
+  }
+
+  // Run dijkstra always for comparison (other algos for display)
+  const dResult = dijkstra(GRAPH, fromNode, toNode);
+
+  // Generate alt routes by temporarily removing edges
+  const altRoutes = generateAltRoutes(fromNode, toNode, result.path);
+
+  lastResult = { result, dResult, altRoutes, fromNode, toNode, fromRoom:fromR, toRoom:toR, algo:selectedAlgo };
+
+  // Trace log
+  await delay(100);
+  if (result.trace && result.trace.length) {
+    addTermLine('info', `\n[TRACE] Algorithm visited ${result.trace.filter(t=>t.action==='visit').length} nodes:`);
+    result.trace.slice(0,12).forEach(t => {
+      if (t.action === 'visit')
+        addTermLine('dim', `  → visited: ${t.node} (dist: ${Math.round(t.dist)}m)`);
+      else
+        addTermLine('hi', `  ⤷ relaxed: ${t.node} via ${t.from} (${Math.round(t.dist)}m)`);
+    });
+    if (result.trace.length > 12) addTermLine('dim', `  ... +${result.trace.length - 12} more operations`);
+  }
+
+  addTermLine('ok', `\n✅ OPTIMAL PATH: ${result.path.join(' → ')}`);
+  addTermLine('ok', `   Distance: ${Math.round(result.distance)}m | Walk time: ${walkTime(result.distance)}`);
+  addTermLine('ok', `   Waypoints: ${result.path.length} | Algorithm: ${algoNames[selectedAlgo]}`);
+
+  pw.classList.remove('show');
+
+  // Render steps
+  renderSteps(result.path, fromR, toR);
+
+  // Render map
+  renderMap(result, altRoutes);
+
+  // Render result analysis
+  renderResultAnalysis(result, altRoutes, fromR, toR);
+
+  // Mini summary
+  renderMiniResult(result, fromR, toR);
+
+  document.getElementById('computeBtn').disabled = false;
+  showToast('Route computed successfully ✅', 'ok');
+}
+
+// ═══════════════════════════════════════════════════
+// GENERATE ALTERNATIVE ROUTES
+// ═══════════════════════════════════════════════════
+function generateAltRoutes(from, to, mainPath) {
+  const alts = [];
+  // alt 1: remove first interior edge of main path
+  if (mainPath.length >= 3) {
+    const tempGraph = JSON.parse(JSON.stringify(GRAPH));
+    const a = mainPath[1], b = mainPath[2];
+    if (tempGraph[a]) delete tempGraph[a][b];
+    if (tempGraph[b]) delete tempGraph[b][a];
+    const r = dijkstra(tempGraph, from, to);
+    if (r && r.path.join() !== mainPath.join()) alts.push({...r, label:'Route B'});
+  }
+  // alt 2: remove second interior edge
+  if (mainPath.length >= 4) {
+    const tempGraph = JSON.parse(JSON.stringify(GRAPH));
+    const a = mainPath[2], b = mainPath[3];
+    if (tempGraph[a]) delete tempGraph[a][b];
+    if (tempGraph[b]) delete tempGraph[b][a];
+    const r = dijkstra(tempGraph, from, to);
+    if (r && r.path.join() !== mainPath.join() && (!alts[0] || r.path.join() !== alts[0].path.join()))
+      alts.push({...r, label:'Route C'});
+  }
+  return alts;
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER MAP
+// ═══════════════════════════════════════════════════
+function renderMap(result, altRoutes) {
+  const mainLayer = document.getElementById('mainRouteLayer');
+  const altLayer  = document.getElementById('altRoutesLayer');
+  const nodesLayer= document.getElementById('nodesLayer');
+  mainLayer.innerHTML = ''; altLayer.innerHTML = ''; nodesLayer.innerHTML = '';
+
+  // Draw all nodes (dim)
+  Object.entries(NODE_POS).forEach(([name, pos]) => {
+    const col = NODE_COLORS[name] || '#00e5ff';
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',pos.x); c.setAttribute('cy',pos.y); c.setAttribute('r','5');
+    c.setAttribute('fill', result.path.includes(name) ? col : col+'40');
+    c.setAttribute('stroke','#000'); c.setAttribute('stroke-width','1');
+    nodesLayer.appendChild(g);
+    g.appendChild(c);
+    if (result.path.includes(name)) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('x',pos.x+9); t.setAttribute('y',pos.y+4);
+      t.setAttribute('fill',col); t.setAttribute('font-size','8');
+      t.setAttribute('font-family','JetBrains Mono,monospace');
+      t.textContent = name;
+      g.appendChild(t);
+    }
+  });
+
+  // Alt routes (dim purple)
+  altRoutes.forEach(alt => {
+    for (let i = 0; i < alt.path.length - 1; i++) {
+      const a = NODE_POS[alt.path[i]], b = NODE_POS[alt.path[i+1]];
+      if (!a||!b) continue;
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',a.x); line.setAttribute('y1',a.y);
+      line.setAttribute('x2',b.x); line.setAttribute('y2',b.y);
+      line.setAttribute('stroke','rgba(168,85,247,0.3)');
+      line.setAttribute('stroke-width','2');
+      line.setAttribute('stroke-dasharray','4 6');
+      altLayer.appendChild(line);
+    }
+  });
+
+  // Main route bg glow
+  for (let i = 0; i < result.path.length - 1; i++) {
+    const a = NODE_POS[result.path[i]], b = NODE_POS[result.path[i+1]];
+    if (!a||!b) continue;
+    const bg = document.createElementNS('http://www.w3.org/2000/svg','line');
+    bg.setAttribute('x1',a.x); bg.setAttribute('y1',a.y);
+    bg.setAttribute('x2',b.x); bg.setAttribute('y2',b.y);
+    bg.setAttribute('class','map-path-bg');
+    mainLayer.appendChild(bg);
+  }
+
+  // Main route animated
+  for (let i = 0; i < result.path.length - 1; i++) {
+    const a = NODE_POS[result.path[i]], b = NODE_POS[result.path[i+1]];
+    if (!a||!b) continue;
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',a.x); line.setAttribute('y1',a.y);
+    line.setAttribute('x2',b.x); line.setAttribute('y2',b.y);
+    line.setAttribute('class','map-path-route');
+    // distance label
+    const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+    const dist = GRAPH[result.path[i]][result.path[i+1]]||0;
+    const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x',mx+4); lbl.setAttribute('y',my-4);
+    lbl.setAttribute('fill','rgba(0,229,255,0.7)');
+    lbl.setAttribute('font-size','7.5'); lbl.setAttribute('font-family','JetBrains Mono,monospace');
+    lbl.textContent = dist+'m';
+    mainLayer.appendChild(line); mainLayer.appendChild(lbl);
+  }
+
+  // Start / end markers
+  const start = NODE_POS[result.path[0]];
+  const end   = NODE_POS[result.path[result.path.length-1]];
+  if (start) drawMarker(nodesLayer, start, '#39ff14', 'S');
+  if (end)   drawMarker(nodesLayer, end,   '#ff6b35', 'E');
+}
+
+function drawMarker(layer, pos, color, letter) {
+  const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+  const ring = document.createElementNS('http://www.w3.org/2000/svg','circle');
+  ring.setAttribute('cx',pos.x); ring.setAttribute('cy',pos.y); ring.setAttribute('r','12');
+  ring.setAttribute('fill',color+'20'); ring.setAttribute('stroke',color);
+  ring.setAttribute('stroke-width','1.5');
+  const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+  txt.setAttribute('x',pos.x); txt.setAttribute('y',pos.y+4);
+  txt.setAttribute('text-anchor','middle'); txt.setAttribute('fill',color);
+  txt.setAttribute('font-size','9'); txt.setAttribute('font-family','JetBrains Mono,monospace');
+  txt.setAttribute('font-weight','700'); txt.textContent = letter;
+  g.appendChild(ring); g.appendChild(txt);
+  layer.appendChild(g);
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER STEPS
+// ═══════════════════════════════════════════════════
+function renderSteps(path, fromRoom, toRoom) {
+  const container = document.getElementById('stepsContainer');
+  container.innerHTML = '';
+  const fullSteps = [fromRoom, ...path, toRoom];
+  const unique = fullSteps.filter((s,i,a) => i===0||s!==a[i-1]);
+
+  unique.forEach((step, i) => {
+    const isFirst = i === 0, isLast = i === unique.length - 1;
+    const isNode  = path.includes(step);
+    const color   = isFirst ? 'start' : isLast ? 'end' : 'mid';
+
+    const item = document.createElement('div');
+    item.className = 'step-item';
+    item.style.animationDelay = (i * 0.08) + 's';
+
+    const lineCol = document.createElement('div');
+    lineCol.className = 'step-line-col';
+
+    const dot = document.createElement('div');
+    dot.className = `step-dot ${color}`;
+    dot.textContent = i + 1;
+    lineCol.appendChild(dot);
+
+    if (!isLast) {
+      const conn = document.createElement('div');
+      conn.className = 'step-connector';
+      lineCol.appendChild(conn);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'step-body';
+
+    const title = document.createElement('div');
+    title.className = 'step-title';
+    title.textContent = step;
+
+    const meta = document.createElement('div');
+    meta.className = 'step-meta';
+
+    if (!isFirst && isNode) {
+      const prevNode = path[path.indexOf(step) - 1];
+      if (prevNode) {
+        const d = GRAPH[prevNode]?.[step] || GRAPH[step]?.[prevNode];
+        if (d) {
+          const distTag = document.createElement('span');
+          distTag.className = 'step-tag dist';
+          distTag.textContent = d + 'm';
+          meta.appendChild(distTag);
+        }
+        const dirTag = document.createElement('span');
+        dirTag.className = 'step-tag dir';
+        dirTag.textContent = getDirection(prevNode, step);
+        meta.appendChild(dirTag);
+      }
+    }
+
+    const typeTag = document.createElement('span');
+    typeTag.className = 'step-tag type';
+    typeTag.textContent = isFirst ? 'START' : isLast ? 'DESTINATION' : isNode ? 'WAYPOINT' : 'ROOM';
+    meta.appendChild(typeTag);
+
+    body.appendChild(title);
+    if (meta.children.length) body.appendChild(meta);
+    item.appendChild(lineCol);
+    item.appendChild(body);
+    container.appendChild(item);
+  });
+
+  document.getElementById('stepsWrap').style.display = 'block';
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER RESULT ANALYSIS
+// ═══════════════════════════════════════════════════
+function renderResultAnalysis(result, altRoutes, fromRoom, toRoom) {
+  document.getElementById('resultEmpty').style.display = 'none';
+  document.getElementById('resultContent').style.display = 'block';
+
+  const algoNames = {dijkstra:"Dijkstra",astar:"A*",bfs:"BFS",greedy:"Greedy"};
+
+  // Stats
+  document.getElementById('statStrip').innerHTML = `
+    <div class="stat-box s1"><div class="stat-num">${Math.round(result.distance)}</div><div class="stat-lbl">Metres</div></div>
+    <div class="stat-box s2"><div class="stat-num">${walkTime(result.distance)}</div><div class="stat-lbl">Walk Time</div></div>
+    <div class="stat-box s3"><div class="stat-num">${result.path.length}</div><div class="stat-lbl">Waypoints</div></div>
+    <div class="stat-box s4"><div class="stat-num">${algoNames[selectedAlgo]}</div><div class="stat-lbl">Algorithm</div></div>
+  `;
+
+  // Alt routes
+  const altCont = document.getElementById('altRoutesContainer');
+  const allRoutes = [{...result, label:'Route A (Optimal)', isMain:true}, ...altRoutes];
+  altCont.innerHTML = allRoutes.map((r,i) => `
+    <div class="alt-card ${i===0?'selected-route':''}" onclick="selectAltRoute(${i})">
+      <div>
+        <div class="alt-label">${r.label||'Route A'} ${i===0?'✅':''}</div>
+        <div class="alt-path">${r.path.join(' → ')}</div>
+      </div>
+      <div class="alt-stats">
+        <div class="alt-dist">${Math.round(r.distance)}m</div>
+        <div class="alt-time">${walkTime(r.distance)}</div>
+      </div>
+    </div>
+  `).join('');
+
+  // Comparison table
+  document.getElementById('comparisonTable').innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:0.75rem;">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:8px;color:var(--muted);letter-spacing:1px;">ROUTE</th>
+          <th style="text-align:right;padding:8px;color:var(--muted);letter-spacing:1px;">DISTANCE</th>
+          <th style="text-align:right;padding:8px;color:var(--muted);letter-spacing:1px;">TIME</th>
+          <th style="text-align:right;padding:8px;color:var(--muted);letter-spacing:1px;">HOPS</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${allRoutes.map((r,i) => `
+          <tr style="border-bottom:1px solid rgba(0,229,255,0.04);${i===0?'background:rgba(0,229,255,0.04);':''}">
+            <td style="padding:9px 8px;color:${i===0?'var(--accent)':'var(--muted)'};">${r.label||'Route'} ${i===0?'⭐':''}</td>
+            <td style="text-align:right;padding:9px 8px;color:var(--accent2);">${Math.round(r.distance)}m</td>
+            <td style="text-align:right;padding:9px 8px;color:var(--txt);">${walkTime(r.distance)}</td>
+            <td style="text-align:right;padding:9px 8px;color:var(--purple);">${r.path.length}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+// ═══════════════════════════════════════════════════
+// MINI RESULT
+// ═══════════════════════════════════════════════════
+function renderMiniResult(result, fromRoom, toRoom) {
+  document.getElementById('miniResult').style.display = 'block';
+  document.getElementById('miniStats').innerHTML = `
+    <div style="background:var(--panel);border:1px solid var(--border);border-radius:7px;padding:10px;text-align:center;">
+      <div style="font-family:var(--mono);font-size:1.4rem;color:var(--accent);">${Math.round(result.distance)}<span style="font-size:0.7rem;">m</span></div>
+      <div style="font-size:0.65rem;color:var(--muted);letter-spacing:1px;">DISTANCE</div>
+    </div>
+    <div style="background:var(--panel);border:1px solid var(--border);border-radius:7px;padding:10px;text-align:center;">
+      <div style="font-family:var(--mono);font-size:1.4rem;color:var(--accent2);">${walkTime(result.distance)}</div>
+      <div style="font-size:0.65rem;color:var(--muted);letter-spacing:1px;">WALK TIME</div>
+    </div>
+  `;
+  document.getElementById('miniPath').innerHTML =
+    `<span style="color:var(--accent3)">FROM:</span> ${fromRoom}<br>` +
+    `<span style="color:var(--accent2)">TO:</span> ${toRoom}<br>` +
+    `<span style="color:var(--muted)">VIA:</span> ${result.path.join(' → ')}`;
+}
+
+// ═══════════════════════════════════════════════════
+// SELECT ALT ROUTE
+// ═══════════════════════════════════════════════════
+function selectAltRoute(idx) {
+  if (!lastResult) return;
+  const all = [lastResult.result, ...lastResult.altRoutes];
+  if (!all[idx]) return;
+  document.querySelectorAll('.alt-card').forEach((c,i) => c.classList.toggle('selected-route', i===idx));
+  renderMap(all[idx], []);
+  renderSteps(all[idx].path, lastResult.fromRoom, lastResult.toRoom);
+}
+
+// ═══════════════════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════════════════
+function walkTime(dist) {
+  if (dist < 5) return '< 1 min';
+  const mins = Math.ceil(dist / 1.2 / 60);
+  return mins + ' min';
+}
+
+function getDirection(from, to) {
+  const a = NODE_POS[from], b = NODE_POS[to];
+  if (!a||!b) return 'CONTINUE';
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+  if (angle > -45 && angle <= 45)   return '→ EAST';
+  if (angle > 45  && angle <= 135)  return '↓ SOUTH';
+  if (angle > 135 || angle <= -135) return '← WEST';
+  return '↑ NORTH';
+}
+
+function addTermLine(type, msg) {
+  const term = document.getElementById('terminal');
+  const div = document.createElement('div');
+  div.className = 't-line';
+  div.innerHTML = `<span class="t-${type}">${msg}</span>`;
+  term.appendChild(div);
+  term.scrollTop = term.scrollHeight;
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function clearVisualization() {
+  ['mainRouteLayer','altRoutesLayer','nodesLayer'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  });
+}
+
+function switchView(name, el) {
+  document.querySelectorAll('.view-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.view-area').forEach(a => a.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  const tabs = document.querySelectorAll('.view-tab');
+  const map = {map:0, process:1, result:2};
+  tabs[map[name]]?.classList.add('active');
+}
+
+function resetAll() {
+  ['fromBuilding','toBuilding'].forEach(id => document.getElementById(id).value='');
+  ['fromRoom','toRoom'].forEach(id => {
+    document.getElementById(id).innerHTML='<option value="">— Select Room / Area —</option>';
+  });
+  clearVisualization();
+  document.getElementById('terminal').innerHTML =
+    '<div class="t-line"><span class="t-info">SmartPath Navigation Engine v2.0 ready</span></div>' +
+    '<div class="t-line"><span class="t-dim">Awaiting route computation...</span></div>';
+  document.getElementById('stepsWrap').style.display='none';
+  document.getElementById('processEmpty').style.display='flex';
+  document.getElementById('resultEmpty').style.display='flex';
+  document.getElementById('resultContent').style.display='none';
+  document.getElementById('miniResult').style.display='none';
+  document.getElementById('progressWrap').classList.remove('show');
+  document.getElementById('errMsg').classList.remove('show');
+  lastResult = null;
+  showToast('Reset complete','ok');
+}
+
+// ═══════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════
+let _tt;
+function showToast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = (type==='ok'?'✅ ':'❌ ') + msg;
+  t.className = 'toast show ' + type;
+  clearTimeout(_tt);
+  _tt = setTimeout(()=>t.classList.remove('show'), 3000);
+}
+
+// INIT
+initDropdowns();
+</script>
+</body>
+</html>

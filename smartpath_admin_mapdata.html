@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SmartPath – Admin Map Data Module</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:        #07090f;
+  --surface:   #0d1117;
+  --panel:     #111820;
+  --card:      #161f2c;
+  --border:    rgba(0,255,180,0.13);
+  --accent:    #00ffb3;
+  --accent2:   #0088ff;
+  --accent3:   #ff4f7b;
+  --warn:      #ffaa00;
+  --txt:       #ccd6f6;
+  --txt-muted: #4a6080;
+  --mono:      'Share Tech Mono', monospace;
+  --sans:      'DM Sans', sans-serif;
+  --glow:      0 0 20px rgba(0,255,180,0.2);
+  --glow2:     0 0 20px rgba(0,136,255,0.25);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+body {
+  background: var(--bg);
+  font-family: var(--sans);
+  color: var(--txt);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* scanline overlay */
+body::after {
+  content:'';
+  position:fixed;inset:0;
+  background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.05) 2px,rgba(0,0,0,0.05) 4px);
+  pointer-events:none;z-index:9999;
+}
+
+/* ── LOGIN SCREEN ── */
+#loginScreen {
+  position:fixed;inset:0;z-index:1000;
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;
+  animation:fadeIn 0.5s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+.login-box {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:16px;
+  padding:48px 44px;
+  width:100%;max-width:420px;
+  box-shadow: 0 0 60px rgba(0,255,180,0.06), 0 20px 60px rgba(0,0,0,0.6);
+  position:relative;overflow:hidden;
+}
+.login-box::before {
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);
+}
+
+.login-logo {
+  text-align:center;margin-bottom:32px;
+}
+.login-logo .ring {
+  width:64px;height:64px;
+  border:2px solid var(--accent);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  margin:0 auto 14px;
+  box-shadow:var(--glow);
+  animation:spin 8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.login-logo .ring svg{width:32px;height:32px;}
+
+.login-title {
+  font-family:var(--mono);
+  font-size:1.4rem;letter-spacing:3px;
+  color:var(--accent);text-align:center;
+}
+.login-sub {
+  font-size:0.72rem;color:var(--txt-muted);
+  text-align:center;letter-spacing:2px;
+  text-transform:uppercase;margin-top:4px;
+}
+
+.login-field { margin-bottom:18px; }
+.login-field label {
+  display:block;
+  font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;
+  color:var(--txt-muted);margin-bottom:7px;
+}
+.login-input-wrap { position:relative; }
+.login-input-wrap .ico {
+  position:absolute;left:14px;top:50%;transform:translateY(-50%);
+  font-size:0.95rem;pointer-events:none;
+}
+.login-input-wrap input {
+  width:100%;
+  background:var(--card);
+  border:1px solid rgba(0,255,180,0.12);
+  border-radius:9px;
+  color:var(--txt);
+  font-family:var(--mono);font-size:0.9rem;
+  padding:13px 14px 13px 40px;
+  outline:none;
+  transition:border-color 0.3s,box-shadow 0.3s;
+}
+.login-input-wrap input:focus {
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(0,255,180,0.1);
+}
+.login-btn {
+  width:100%;padding:14px;
+  background:linear-gradient(135deg,#005c30,var(--accent));
+  border:none;border-radius:9px;
+  color:#001a0d;
+  font-family:var(--mono);font-size:0.85rem;letter-spacing:3px;
+  cursor:pointer;font-weight:700;
+  transition:all 0.3s;margin-top:6px;
+  box-shadow:0 4px 20px rgba(0,255,180,0.3);
+}
+.login-btn:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,255,180,0.4);}
+.login-err {
+  color:var(--accent3);font-size:0.8rem;
+  text-align:center;margin-top:10px;
+  display:none;font-family:var(--mono);
+}
+.login-err.show{display:block;}
+
+/* ── MAIN APP ── */
+#app { display:none; min-height:100vh; }
+#app.show { display:flex; flex-direction:column; }
+
+/* topbar */
+.topbar {
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  padding:0 28px;
+  height:60px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+  backdrop-filter:blur(12px);
+}
+.topbar-left{display:flex;align-items:center;gap:14px;}
+.topbar-logo{
+  font-family:var(--mono);font-size:1.1rem;letter-spacing:3px;
+  background:linear-gradient(90deg,var(--accent),var(--accent2));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.topbar-badge {
+  background:rgba(255,79,123,0.15);
+  border:1px solid rgba(255,79,123,0.3);
+  color:var(--accent3);
+  font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;
+  padding:3px 9px;border-radius:4px;font-family:var(--mono);
+}
+.topbar-right{display:flex;align-items:center;gap:16px;}
+.admin-tag{
+  font-size:0.72rem;color:var(--txt-muted);letter-spacing:1px;
+  display:flex;align-items:center;gap:6px;
+}
+.admin-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:blink 2s ease infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.logout-btn {
+  background:transparent;border:1px solid rgba(255,79,123,0.3);
+  color:var(--accent3);border-radius:6px;
+  padding:6px 14px;font-size:0.72rem;letter-spacing:1.5px;
+  cursor:pointer;font-family:var(--mono);
+  transition:all 0.3s;
+}
+.logout-btn:hover{background:rgba(255,79,123,0.1);}
+
+/* main content */
+.content { display:flex; flex:1; overflow:hidden; }
+
+/* sidebar */
+.sidebar {
+  width:220px;flex-shrink:0;
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  padding:20px 0;
+  display:flex;flex-direction:column;gap:4px;
+}
+.nav-item {
+  display:flex;align-items:center;gap:12px;
+  padding:11px 20px;
+  cursor:pointer;
+  font-size:0.82rem;letter-spacing:0.5px;
+  color:var(--txt-muted);
+  border-left:3px solid transparent;
+  transition:all 0.25s;
+  user-select:none;
+}
+.nav-item:hover{background:rgba(0,255,180,0.04);color:var(--txt);}
+.nav-item.active{
+  background:rgba(0,255,180,0.07);
+  color:var(--accent);
+  border-left-color:var(--accent);
+}
+.nav-item .nav-icon{font-size:1rem;width:20px;text-align:center;}
+.nav-section{
+  font-size:0.6rem;letter-spacing:3px;text-transform:uppercase;
+  color:var(--txt-muted);padding:14px 20px 6px;opacity:0.6;
+}
+
+/* workspace */
+.workspace {
+  flex:1;overflow-y:auto;
+  padding:28px;
+  background:var(--bg);
+}
+.workspace::-webkit-scrollbar{width:5px;}
+.workspace::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* page header */
+.page-header {
+  display:flex;align-items:flex-start;justify-content:space-between;
+  margin-bottom:24px;
+}
+.page-title-txt {
+  font-family:var(--mono);font-size:1.1rem;letter-spacing:2px;color:var(--accent);
+}
+.page-sub{font-size:0.78rem;color:var(--txt-muted);margin-top:4px;}
+
+/* stat cards */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+.stat-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:11px;
+  padding:18px;position:relative;overflow:hidden;
+}
+.stat-card::after{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+}
+.stat-card.c1::after{background:linear-gradient(90deg,var(--accent),transparent);}
+.stat-card.c2::after{background:linear-gradient(90deg,var(--accent2),transparent);}
+.stat-card.c3::after{background:linear-gradient(90deg,var(--warn),transparent);}
+.stat-card.c4::after{background:linear-gradient(90deg,var(--accent3),transparent);}
+.stat-val{font-family:var(--mono);font-size:2rem;font-weight:700;line-height:1;}
+.stat-card.c1 .stat-val{color:var(--accent);}
+.stat-card.c2 .stat-val{color:var(--accent2);}
+.stat-card.c3 .stat-val{color:var(--warn);}
+.stat-card.c4 .stat-val{color:var(--accent3);}
+.stat-lbl{font-size:0.7rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--txt-muted);margin-top:5px;}
+.stat-ico{position:absolute;right:16px;top:16px;font-size:1.5rem;opacity:0.25;}
+
+/* section card */
+.sec-card{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;margin-bottom:20px;overflow:hidden;
+}
+.sec-head{
+  padding:16px 20px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid var(--border);
+  background:rgba(0,255,180,0.02);
+}
+.sec-head-title{
+  font-family:var(--mono);font-size:0.82rem;letter-spacing:2px;color:var(--accent);
+  display:flex;align-items:center;gap:9px;
+}
+.sec-body{padding:20px;}
+
+/* form row */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.form-row.three{grid-template-columns:1fr 1fr 1fr;}
+.form-row.single{grid-template-columns:1fr;}
+.f-group{display:flex;flex-direction:column;gap:6px;}
+.f-label{font-size:0.68rem;letter-spacing:2px;text-transform:uppercase;color:var(--txt-muted);}
+.f-wrap{position:relative;}
+.f-ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:0.85rem;pointer-events:none;}
+.f-input,select.f-input,textarea.f-input {
+  width:100%;background:var(--card);
+  border:1px solid rgba(0,255,180,0.1);
+  border-radius:8px;color:var(--txt);
+  font-family:var(--sans);font-size:0.88rem;
+  padding:11px 12px 11px 36px;
+  outline:none;transition:border-color 0.3s,box-shadow 0.3s;
+  appearance:none;
+}
+.f-input:focus,select.f-input:focus,textarea.f-input:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,255,180,0.08);
+}
+textarea.f-input{resize:vertical;min-height:80px;padding-top:11px;}
+select.f-input option{background:#111820;}
+.f-input::placeholder{color:#2a3f55;}
+
+/* table */
+.data-table{width:100%;border-collapse:collapse;font-size:0.83rem;}
+.data-table th{
+  text-align:left;padding:10px 14px;
+  font-size:0.65rem;letter-spacing:2px;text-transform:uppercase;
+  color:var(--txt-muted);border-bottom:1px solid var(--border);
+  background:rgba(0,255,180,0.02);font-family:var(--mono);
+}
+.data-table td{
+  padding:12px 14px;border-bottom:1px solid rgba(0,255,180,0.05);
+  vertical-align:middle;
+}
+.data-table tr:last-child td{border-bottom:none;}
+.data-table tr:hover td{background:rgba(0,255,180,0.03);}
+.badge{
+  display:inline-block;padding:3px 9px;border-radius:4px;
+  font-size:0.65rem;letter-spacing:1px;text-transform:uppercase;
+  font-family:var(--mono);
+}
+.badge-green{background:rgba(0,255,180,0.12);color:var(--accent);border:1px solid rgba(0,255,180,0.2);}
+.badge-blue{background:rgba(0,136,255,0.12);color:var(--accent2);border:1px solid rgba(0,136,255,0.2);}
+.badge-red{background:rgba(255,79,123,0.12);color:var(--accent3);border:1px solid rgba(255,79,123,0.2);}
+.badge-warn{background:rgba(255,170,0,0.12);color:var(--warn);border:1px solid rgba(255,170,0,0.2);}
+
+/* action btns */
+.act-btn{
+  background:transparent;border:none;cursor:pointer;
+  padding:5px 8px;border-radius:5px;font-size:0.9rem;
+  transition:all 0.2s;
+}
+.act-btn:hover{background:rgba(255,255,255,0.06);}
+.act-btn.del:hover{background:rgba(255,79,123,0.12);}
+
+/* submit buttons */
+.btn-row{display:flex;gap:12px;margin-top:6px;}
+.btn-submit{
+  padding:11px 28px;border:none;border-radius:8px;
+  font-family:var(--mono);font-size:0.78rem;letter-spacing:2px;
+  cursor:pointer;transition:all 0.3s;
+}
+.btn-submit.primary{
+  background:linear-gradient(135deg,#005c30,var(--accent));
+  color:#001a0d;box-shadow:0 4px 16px rgba(0,255,180,0.25);
+}
+.btn-submit.primary:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(0,255,180,0.35);}
+.btn-submit.secondary{
+  background:transparent;border:1px solid var(--border);color:var(--txt-muted);
+}
+.btn-submit.secondary:hover{border-color:var(--accent);color:var(--accent);}
+.btn-submit.danger{
+  background:rgba(255,79,123,0.1);border:1px solid rgba(255,79,123,0.3);color:var(--accent3);
+}
+
+/* tab system */
+.tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border);padding-bottom:0;}
+.tab{
+  padding:9px 18px;cursor:pointer;
+  font-size:0.78rem;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--txt-muted);border-bottom:2px solid transparent;
+  transition:all 0.25s;font-family:var(--mono);
+  margin-bottom:-1px;
+}
+.tab:hover{color:var(--txt);}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+/* toast */
+.toast{
+  position:fixed;bottom:28px;right:28px;z-index:9000;
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;padding:14px 20px;
+  font-size:0.82rem;font-family:var(--mono);
+  display:flex;align-items:center;gap:10px;
+  transform:translateY(80px);opacity:0;
+  transition:all 0.4s cubic-bezier(.16,1,.3,1);
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+  max-width:320px;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{border-color:rgba(0,255,180,0.3);color:var(--accent);}
+.toast.error  {border-color:rgba(255,79,123,0.3);color:var(--accent3);}
+.toast.warn   {border-color:rgba(255,170,0,0.3); color:var(--warn);}
+
+/* map canvas */
+.map-canvas-wrap{
+  background:var(--card);border:1px solid var(--border);border-radius:10px;
+  padding:8px;overflow:hidden;position:relative;
+}
+.map-canvas-wrap svg{width:100%;height:auto;display:block;border-radius:6px;}
+.node-dot{cursor:pointer;transition:r 0.2s;}
+.node-dot:hover{r:9;}
+.edge-line{cursor:pointer;}
+.edge-line:hover{stroke-width:4;stroke:var(--warn);}
+
+/* coordinate input */
+.coord-display{
+  font-family:var(--mono);font-size:0.78rem;color:var(--accent);
+  background:var(--card);border:1px solid var(--border);
+  border-radius:6px;padding:8px 12px;margin-top:8px;
+  letter-spacing:1px;
+}
+
+/* log */
+.log-box{
+  background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:14px;max-height:180px;overflow-y:auto;
+  font-family:var(--mono);font-size:0.75rem;line-height:1.7;
+}
+.log-box::-webkit-scrollbar{width:4px;}
+.log-box::-webkit-scrollbar-thumb{background:var(--border);}
+.log-entry{padding:2px 0;border-bottom:1px solid rgba(0,255,180,0.04);}
+.log-ts{color:var(--txt-muted);margin-right:8px;}
+.log-ok{color:var(--accent);}
+.log-err{color:var(--accent3);}
+.log-info{color:var(--accent2);}
+
+/* hidden pages */
+.page{display:none;}
+.page.active{display:block;}
+
+/* mini map node select info */
+.node-info-bar{
+  display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  background:rgba(0,255,180,0.05);border:1px solid var(--border);
+  border-radius:8px;padding:10px 14px;margin-bottom:14px;
+  font-size:0.78rem;
+}
+.ni-label{color:var(--txt-muted);font-family:var(--mono);}
+.ni-val{color:var(--accent);font-family:var(--mono);font-weight:700;}
+
+/* responsive */
+@media(max-width:768px){
+  .sidebar{display:none;}
+  .stats-row{grid-template-columns:1fr 1fr;}
+  .form-row{grid-template-columns:1fr;}
+  .form-row.three{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══ -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="ring">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#00ffb3" stroke-width="1.8">
+          <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+          <path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+      </div>
+      <div class="login-title">SMARTPATH</div>
+      <div class="login-sub">Admin Map Data Module &nbsp;·&nbsp; SNMV</div>
+    </div>
+
+    <div class="login-field">
+      <label>Admin Username</label>
+      <div class="login-input-wrap">
+        <span class="ico">👤</span>
+        <input type="text" id="loginUser" placeholder="Enter admin username" autocomplete="off"/>
+      </div>
+    </div>
+    <div class="login-field">
+      <label>Password</label>
+      <div class="login-input-wrap">
+        <span class="ico">🔑</span>
+        <input type="password" id="loginPass" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+    </div>
+    <button class="login-btn" onclick="doLogin()">ACCESS ADMIN PANEL</button>
+    <div class="login-err" id="loginErr">⚠ Invalid credentials. Access denied.</div>
+    <div style="margin-top:18px;text-align:center;font-size:0.68rem;color:var(--txt-muted);font-family:var(--mono);">
+      Default: admin / snmv@2024
+    </div>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+  <!-- topbar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-logo">SMARTPATH</span>
+      <span class="topbar-badge">ADMIN</span>
+      <a href="index.html" style="font-family:'Share Tech Mono',monospace;font-size:0.68rem;letter-spacing:2px;color:#4a6080;text-decoration:none;padding:4px 10px;border:1px solid rgba(0,255,180,0.1);border-radius:5px;margin-left:8px;" onmouseover="this.style.color='#00ffb3'" onmouseout="this.style.color='#4a6080'">🏠 HOME</a>
+    </div>
+    <div class="topbar-right">
+      <div class="admin-tag"><div class="admin-dot"></div><span id="adminName">Administrator</span></div>
+      <button class="logout-btn" onclick="doLogout()">LOGOUT</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- sidebar -->
+    <div class="sidebar">
+      <div class="nav-section">Map Data</div>
+      <div class="nav-item active" onclick="showPage('dashboard',this)">
+        <span class="nav-icon">📊</span>Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('buildings',this)">
+        <span class="nav-icon">🏢</span>Buildings
+      </div>
+      <div class="nav-item" onclick="showPage('rooms',this)">
+        <span class="nav-icon">🚪</span>Rooms & Areas
+      </div>
+      <div class="nav-item" onclick="showPage('nodes',this)">
+        <span class="nav-icon">📍</span>Map Nodes
+      </div>
+      <div class="nav-item" onclick="showPage('edges',this)">
+        <span class="nav-icon">🔗</span>Path Edges
+      </div>
+      <div class="nav-section">System</div>
+      <div class="nav-item" onclick="showPage('mapview',this)">
+        <span class="nav-icon">🗺</span>Map Preview
+      </div>
+      <div class="nav-item" onclick="showPage('export',this)">
+        <span class="nav-icon">💾</span>Export Data
+      </div>
+      <div class="nav-item" onclick="showPage('logs',this)">
+        <span class="nav-icon">📋</span>Activity Log
+      </div>
+    </div>
+
+    <!-- workspace -->
+    <div class="workspace">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">📊 DASHBOARD</div>
+            <div class="page-sub">SNMV Campus map data overview</div>
+          </div>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card c1">
+            <div class="stat-val" id="stat-bldg">0</div>
+            <div class="stat-lbl">Buildings</div>
+            <div class="stat-ico">🏢</div>
+          </div>
+          <div class="stat-card c2">
+            <div class="stat-val" id="stat-rooms">0</div>
+            <div class="stat-lbl">Rooms</div>
+            <div class="stat-ico">🚪</div>
+          </div>
+          <div class="stat-card c3">
+            <div class="stat-val" id="stat-nodes">0</div>
+            <div class="stat-lbl">Map Nodes</div>
+            <div class="stat-ico">📍</div>
+          </div>
+          <div class="stat-card c4">
+            <div class="stat-val" id="stat-edges">0</div>
+            <div class="stat-lbl">Path Edges</div>
+            <div class="stat-ico">🔗</div>
+          </div>
+        </div>
+
+        <div class="sec-card">
+          <div class="sec-head">
+            <div class="sec-head-title">🏢 Buildings Overview</div>
+          </div>
+          <div class="sec-body">
+            <table class="data-table" id="dash-bldg-table">
+              <thead><tr><th>#</th><th>Building Name</th><th>Type</th><th>Rooms</th><th>Status</th></tr></thead>
+              <tbody id="dash-bldg-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── BUILDINGS ── -->
+      <div class="page" id="page-buildings">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">🏢 BUILDINGS</div>
+            <div class="page-sub">Manage campus building data</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('bldg','add',this)">Add Building</div>
+          <div class="tab" onclick="switchTab('bldg','list',this)">Building List</div>
+        </div>
+
+        <!-- add form -->
+        <div id="bldg-tab-add">
+          <div class="sec-card">
+            <div class="sec-head"><div class="sec-head-title">➕ Add New Building</div></div>
+            <div class="sec-body">
+              <div class="form-row">
+                <div class="f-group">
+                  <label class="f-label">Building ID</label>
+                  <div class="f-wrap"><span class="f-ico">#</span>
+                    <input class="f-input" id="b-id" placeholder="e.g. main_block" style="padding-left:30px"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Building Name</label>
+                  <div class="f-wrap"><span class="f-ico">🏢</span>
+                    <input class="f-input" id="b-name" placeholder="e.g. Main Block"/>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row three">
+                <div class="f-group">
+                  <label class="f-label">Type</label>
+                  <div class="f-wrap"><span class="f-ico">🏷</span>
+                    <select class="f-input" id="b-type">
+                      <option value="">Select Type</option>
+                      <option>Academic</option>
+                      <option>Administrative</option>
+                      <option>Hostel</option>
+                      <option>Sports</option>
+                      <option>Amenity</option>
+                      <option>Water Body</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Floor Count</label>
+                  <div class="f-wrap"><span class="f-ico">🏗</span>
+                    <input class="f-input" id="b-floors" type="number" min="1" placeholder="e.g. 3"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Status</label>
+                  <div class="f-wrap"><span class="f-ico">✅</span>
+                    <select class="f-input" id="b-status">
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                      <option value="maintenance">Maintenance</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-group">
+                  <label class="f-label">GPS Latitude</label>
+                  <div class="f-wrap"><span class="f-ico">🌐</span>
+                    <input class="f-input" id="b-lat" placeholder="e.g. 11.0168"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">GPS Longitude</label>
+                  <div class="f-wrap"><span class="f-ico">🌐</span>
+                    <input class="f-input" id="b-lng" placeholder="e.g. 76.9558"/>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row single">
+                <div class="f-group">
+                  <label class="f-label">Description</label>
+                  <div class="f-wrap"><span class="f-ico" style="top:14px">📝</span>
+                    <textarea class="f-input" id="b-desc" placeholder="Brief description of the building..."></textarea>
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="btn-submit primary" onclick="addBuilding()">➕ ADD BUILDING</button>
+                <button class="btn-submit secondary" onclick="clearBuildingForm()">CLEAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- list -->
+        <div id="bldg-tab-list" style="display:none">
+          <div class="sec-card">
+            <div class="sec-head">
+              <div class="sec-head-title">📋 All Buildings</div>
+              <span style="font-size:0.72rem;color:var(--txt-muted);font-family:var(--mono)" id="bldg-count-lbl"></span>
+            </div>
+            <div class="sec-body">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Name</th><th>Type</th><th>Floors</th><th>Coords</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="bldg-list-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ROOMS ── -->
+      <div class="page" id="page-rooms">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">🚪 ROOMS & AREAS</div>
+            <div class="page-sub">Manage rooms, labs, offices and areas</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('room','add',this)">Add Room</div>
+          <div class="tab" onclick="switchTab('room','list',this)">Room List</div>
+        </div>
+
+        <div id="room-tab-add">
+          <div class="sec-card">
+            <div class="sec-head"><div class="sec-head-title">➕ Add New Room / Area</div></div>
+            <div class="sec-body">
+              <div class="form-row">
+                <div class="f-group">
+                  <label class="f-label">Room ID</label>
+                  <div class="f-wrap"><span class="f-ico">#</span>
+                    <input class="f-input" id="r-id" placeholder="e.g. MB_101"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Room Name</label>
+                  <div class="f-wrap"><span class="f-ico">🚪</span>
+                    <input class="f-input" id="r-name" placeholder="e.g. Classroom MB-101"/>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row three">
+                <div class="f-group">
+                  <label class="f-label">Building</label>
+                  <div class="f-wrap"><span class="f-ico">🏢</span>
+                    <select class="f-input" id="r-bldg">
+                      <option value="">Select Building</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Floor</label>
+                  <div class="f-wrap"><span class="f-ico">🏗</span>
+                    <select class="f-input" id="r-floor">
+                      <option value="GF">Ground Floor</option>
+                      <option value="1F">1st Floor</option>
+                      <option value="2F">2nd Floor</option>
+                      <option value="3F">3rd Floor</option>
+                      <option value="TF">Terrace</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Room Type</label>
+                  <div class="f-wrap"><span class="f-ico">🏷</span>
+                    <select class="f-input" id="r-type">
+                      <option>Classroom</option>
+                      <option>Laboratory</option>
+                      <option>Office</option>
+                      <option>Hall / Auditorium</option>
+                      <option>Library Section</option>
+                      <option>Storage</option>
+                      <option>Washroom</option>
+                      <option>Staircase</option>
+                      <option>Corridor</option>
+                      <option>Other</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-group">
+                  <label class="f-label">Capacity (persons)</label>
+                  <div class="f-wrap"><span class="f-ico">👥</span>
+                    <input class="f-input" id="r-cap" type="number" placeholder="e.g. 60"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Accessibility</label>
+                  <div class="f-wrap"><span class="f-ico">♿</span>
+                    <select class="f-input" id="r-access">
+                      <option value="yes">Accessible</option>
+                      <option value="no">Not Accessible</option>
+                      <option value="partial">Partial</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row single">
+                <div class="f-group">
+                  <label class="f-label">Notes</label>
+                  <div class="f-wrap"><span class="f-ico" style="top:14px">📝</span>
+                    <textarea class="f-input" id="r-notes" placeholder="Any notes about this room..."></textarea>
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="btn-submit primary" onclick="addRoom()">➕ ADD ROOM</button>
+                <button class="btn-submit secondary" onclick="clearRoomForm()">CLEAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="room-tab-list" style="display:none">
+          <div class="sec-card">
+            <div class="sec-head">
+              <div class="sec-head-title">📋 All Rooms</div>
+              <span style="font-size:0.72rem;color:var(--txt-muted);font-family:var(--mono)" id="room-count-lbl"></span>
+            </div>
+            <div class="sec-body">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Name</th><th>Building</th><th>Floor</th><th>Type</th><th>Capacity</th><th>Actions</th></tr></thead>
+                <tbody id="room-list-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── NODES ── -->
+      <div class="page" id="page-nodes">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">📍 MAP NODES</div>
+            <div class="page-sub">Navigation waypoints on the campus map</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('node','add',this)">Add Node</div>
+          <div class="tab" onclick="switchTab('node','list',this)">Node List</div>
+        </div>
+
+        <div id="node-tab-add">
+          <div class="sec-card">
+            <div class="sec-head"><div class="sec-head-title">➕ Add Map Node</div></div>
+            <div class="sec-body">
+              <div class="form-row">
+                <div class="f-group">
+                  <label class="f-label">Node ID</label>
+                  <div class="f-wrap"><span class="f-ico">#</span>
+                    <input class="f-input" id="n-id" placeholder="e.g. NODE_01"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Node Label</label>
+                  <div class="f-wrap"><span class="f-ico">📍</span>
+                    <input class="f-input" id="n-label" placeholder="e.g. Main Block Entrance"/>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row three">
+                <div class="f-group">
+                  <label class="f-label">Map X (px)</label>
+                  <div class="f-wrap"><span class="f-ico">↔</span>
+                    <input class="f-input" id="n-x" type="number" placeholder="0–700"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Map Y (px)</label>
+                  <div class="f-wrap"><span class="f-ico">↕</span>
+                    <input class="f-input" id="n-y" type="number" placeholder="0–560"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Node Type</label>
+                  <div class="f-wrap"><span class="f-ico">🏷</span>
+                    <select class="f-input" id="n-type">
+                      <option value="building">Building Entrance</option>
+                      <option value="junction">Junction</option>
+                      <option value="landmark">Landmark</option>
+                      <option value="gate">Gate</option>
+                      <option value="stairs">Staircase</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="f-group">
+                  <label class="f-label">Linked Building</label>
+                  <div class="f-wrap"><span class="f-ico">🏢</span>
+                    <select class="f-input" id="n-bldg">
+                      <option value="">— None —</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Accessible</label>
+                  <div class="f-wrap"><span class="f-ico">♿</span>
+                    <select class="f-input" id="n-access">
+                      <option value="yes">Yes</option>
+                      <option value="no">No</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="btn-submit primary" onclick="addNode()">➕ ADD NODE</button>
+                <button class="btn-submit secondary" onclick="clearNodeForm()">CLEAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="node-tab-list" style="display:none">
+          <div class="sec-card">
+            <div class="sec-head">
+              <div class="sec-head-title">📋 All Nodes</div>
+              <span style="font-size:0.72rem;color:var(--txt-muted);font-family:var(--mono)" id="node-count-lbl"></span>
+            </div>
+            <div class="sec-body">
+              <table class="data-table">
+                <thead><tr><th>ID</th><th>Label</th><th>Type</th><th>X</th><th>Y</th><th>Building</th><th>Accessible</th><th>Actions</th></tr></thead>
+                <tbody id="node-list-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── EDGES ── -->
+      <div class="page" id="page-edges">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">🔗 PATH EDGES</div>
+            <div class="page-sub">Connections between map nodes with distances</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('edge','add',this)">Add Edge</div>
+          <div class="tab" onclick="switchTab('edge','list',this)">Edge List</div>
+        </div>
+
+        <div id="edge-tab-add">
+          <div class="sec-card">
+            <div class="sec-head"><div class="sec-head-title">➕ Add Path Edge</div></div>
+            <div class="sec-body">
+              <div class="form-row">
+                <div class="f-group">
+                  <label class="f-label">From Node</label>
+                  <div class="f-wrap"><span class="f-ico">🟢</span>
+                    <select class="f-input" id="e-from">
+                      <option value="">Select Start Node</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">To Node</label>
+                  <div class="f-wrap"><span class="f-ico">🔴</span>
+                    <select class="f-input" id="e-to">
+                      <option value="">Select End Node</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row three">
+                <div class="f-group">
+                  <label class="f-label">Distance (metres)</label>
+                  <div class="f-wrap"><span class="f-ico">📏</span>
+                    <input class="f-input" id="e-dist" type="number" placeholder="e.g. 80"/>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Path Type</label>
+                  <div class="f-wrap"><span class="f-ico">🏷</span>
+                    <select class="f-input" id="e-type">
+                      <option value="indoor">Indoor Corridor</option>
+                      <option value="outdoor">Outdoor Path</option>
+                      <option value="road">Road</option>
+                      <option value="stairs">Staircase</option>
+                      <option value="ramp">Ramp</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="f-group">
+                  <label class="f-label">Bidirectional</label>
+                  <div class="f-wrap"><span class="f-ico">↔</span>
+                    <select class="f-input" id="e-bidir">
+                      <option value="yes">Yes (Both Ways)</option>
+                      <option value="no">No (One Way)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="btn-submit primary" onclick="addEdge()">➕ ADD EDGE</button>
+                <button class="btn-submit secondary" onclick="clearEdgeForm()">CLEAR</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="edge-tab-list" style="display:none">
+          <div class="sec-card">
+            <div class="sec-head">
+              <div class="sec-head-title">📋 All Edges</div>
+              <span style="font-size:0.72rem;color:var(--txt-muted);font-family:var(--mono)" id="edge-count-lbl"></span>
+            </div>
+            <div class="sec-body">
+              <table class="data-table">
+                <thead><tr><th>From</th><th>To</th><th>Distance</th><th>Type</th><th>Bidir</th><th>Actions</th></tr></thead>
+                <tbody id="edge-list-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MAP VIEW ── -->
+      <div class="page" id="page-mapview">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">🗺 MAP PREVIEW</div>
+            <div class="page-sub">Visual overview of nodes and edges on SNMV campus</div>
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-head"><div class="sec-head-title">📡 Live Campus Node Map</div></div>
+          <div class="sec-body">
+            <div class="node-info-bar" id="nodeInfoBar">
+              <span class="ni-label">Click a node on the map to inspect it</span>
+            </div>
+            <div class="map-canvas-wrap">
+              <svg id="mapSvg" viewBox="0 0 700 520" xmlns="http://www.w3.org/2000/svg">
+                <!-- campus bg -->
+                <rect width="700" height="520" fill="#0a1a0a"/>
+                <polygon points="30,20 670,20 670,510 400,510 400,460 30,460" fill="#0d2410" stroke="#1a4020" stroke-width="1.5"/>
+                <!-- grid -->
+                <defs>
+                  <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(0,255,180,0.04)" stroke-width="0.5"/>
+                  </pattern>
+                </defs>
+                <rect width="700" height="520" fill="url(#grid)"/>
+                <!-- roads -->
+                <g stroke="#152a1a" stroke-width="12" fill="none">
+                  <line x1="30" y1="290" x2="670" y2="290"/>
+                  <line x1="330" y1="20" x2="330" y2="460"/>
+                  <line x1="30" y1="155" x2="670" y2="155"/>
+                  <line x1="130" y1="20" x2="130" y2="460"/>
+                  <line x1="520" y1="20" x2="520" y2="460"/>
+                  <line x1="100" y1="385" x2="670" y2="385"/>
+                </g>
+                <!-- dynamic edges layer -->
+                <g id="svgEdges"></g>
+                <!-- dynamic nodes layer -->
+                <g id="svgNodes"></g>
+                <!-- compass -->
+                <g transform="translate(650,42)">
+                  <circle r="20" fill="rgba(0,0,0,0.6)" stroke="rgba(0,255,180,0.25)" stroke-width="1"/>
+                  <text y="-6" text-anchor="middle" fill="#00ffb3" font-size="9" font-weight="700">N</text>
+                  <text y="12" text-anchor="middle" fill="#4a6080" font-size="9">S</text>
+                  <text x="-12" y="4" text-anchor="middle" fill="#4a6080" font-size="9">W</text>
+                  <text x="12" y="4" text-anchor="middle" fill="#4a6080" font-size="9">E</text>
+                  <polygon points="0,-12 2.5,0 0,-3 -2.5,0" fill="#00ffb3"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── EXPORT ── -->
+      <div class="page" id="page-export">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">💾 EXPORT DATA</div>
+            <div class="page-sub">Download map data as JSON or CSV</div>
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-head"><div class="sec-head-title">📤 Export Options</div></div>
+          <div class="sec-body">
+            <div class="form-row">
+              <div class="sec-card" style="padding:20px;cursor:pointer" onclick="exportJSON()">
+                <div style="font-family:var(--mono);color:var(--accent);font-size:1.1rem;margin-bottom:8px;">⬇ JSON Export</div>
+                <div style="font-size:0.8rem;color:var(--txt-muted)">Full campus data (buildings, rooms, nodes, edges) as structured JSON.</div>
+                <button class="btn-submit primary" style="margin-top:14px;width:100%">DOWNLOAD JSON</button>
+              </div>
+              <div class="sec-card" style="padding:20px;cursor:pointer" onclick="exportCSV()">
+                <div style="font-family:var(--mono);color:var(--accent2);font-size:1.1rem;margin-bottom:8px;">⬇ CSV Export</div>
+                <div style="font-size:0.8rem;color:var(--txt-muted)">Buildings and rooms list exported as spreadsheet-compatible CSV.</div>
+                <button class="btn-submit primary" style="margin-top:14px;width:100%;background:linear-gradient(135deg,#003366,var(--accent2))">DOWNLOAD CSV</button>
+              </div>
+            </div>
+            <div class="sec-card" style="padding:20px;margin-top:0">
+              <div style="font-family:var(--mono);color:var(--warn);font-size:0.85rem;margin-bottom:10px;">📋 JSON Preview</div>
+              <pre id="jsonPreview" style="font-family:var(--mono);font-size:0.72rem;color:var(--txt-muted);white-space:pre-wrap;word-break:break-all;max-height:240px;overflow-y:auto;"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LOGS ── -->
+      <div class="page" id="page-logs">
+        <div class="page-header">
+          <div>
+            <div class="page-title-txt">📋 ACTIVITY LOG</div>
+            <div class="page-sub">All admin actions recorded here</div>
+          </div>
+        </div>
+        <div class="sec-card">
+          <div class="sec-head">
+            <div class="sec-head-title">🕓 Session Log</div>
+            <button class="btn-submit danger" onclick="clearLogs()" style="padding:6px 14px;font-size:0.7rem">CLEAR LOGS</button>
+          </div>
+          <div class="sec-body">
+            <div class="log-box" id="logBox"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /workspace -->
+  </div><!-- /content -->
+</div><!-- /app -->
+
+<!-- toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+// AUTH
+// ══════════════════════════════════════════
+const ADMINS = { admin:'snmv@2024', drrnk:'smartpath#123' };
+let currentAdmin = '';
+
+function doLogin() {
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  if (ADMINS[u] && ADMINS[u] === p) {
+    currentAdmin = u;
+    document.getElementById('loginErr').classList.remove('show');
+    document.getElementById('loginScreen').style.animation = 'fadeIn 0.4s ease reverse forwards';
+    setTimeout(() => {
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('app').classList.add('show');
+      document.getElementById('adminName').textContent = u === 'drrnk' ? 'Dr. R. Nandha Kumar' : 'Administrator';
+      addLog('info', `Login successful as "${u}"`);
+      refreshDashboard();
+      renderMapView();
+      refreshExportPreview();
+    }, 400);
+  } else {
+    document.getElementById('loginErr').classList.add('show');
+    document.getElementById('loginPass').value = '';
+  }
+}
+
+function doLogout() {
+  addLog('info', 'Admin logged out');
+  window.location.href = 'login.html';
+}
+
+// ══════════════════════════════════════════
+// DATA STORE
+// ══════════════════════════════════════════
+let DB = {
+  buildings: [
+    {id:'main_block',   name:'Main Block',              type:'Academic',       floors:3, lat:'11.0168', lng:'76.9558', status:'active',  desc:'Primary academic block with Principal office'},
+    {id:'globus_block', name:'Globus Block',             type:'Academic',       floors:2, lat:'11.0165', lng:'76.9553', status:'active',  desc:'Additional academic classrooms'},
+    {id:'mba_block',    name:'MBA Block',                type:'Academic',       floors:2, lat:'11.0166', lng:'76.9562', status:'active',  desc:'Management studies department'},
+    {id:'it_block',     name:'IT Block / Science Block', type:'Academic',       floors:3, lat:'11.0170', lng:'76.9560', status:'active',  desc:'IT and Science laboratories'},
+    {id:'library',      name:'Library / Old Block',      type:'Academic',       floors:1, lat:'11.0171', lng:'76.9557', status:'active',  desc:'Central library and older classrooms'},
+    {id:'multi_aud',    name:'Multipurpose Auditorium',  type:'Amenity',        floors:1, lat:'11.0167', lng:'76.9552', status:'active',  desc:'Main auditorium for events'},
+    {id:'open_air_aud', name:'Open Air Auditorium',      type:'Amenity',        floors:1, lat:'11.0164', lng:'76.9554', status:'active',  desc:'Outdoor performance area'},
+    {id:'canteen',      name:'Canteen / Kitchen',         type:'Amenity',        floors:1, lat:'11.0162', lng:'76.9549', status:'active',  desc:'Campus dining facility'},
+    {id:'girls_hostel', name:'Girls Hostel',             type:'Hostel',         floors:3, lat:'11.0161', lng:'76.9548', status:'active',  desc:'Female student accommodation'},
+    {id:'boys_hostel',  name:'Boys Hostel',              type:'Hostel',         floors:3, lat:'11.0160', lng:'76.9548', status:'active',  desc:'Male student accommodation'},
+    {id:'cricket_gnd',  name:'Cricket Ground',           type:'Sports',         floors:1, lat:'11.0174', lng:'76.9554', status:'active',  desc:'Main cricket ground with pavilion'},
+    {id:'football_gnd', name:'Football Ground',          type:'Sports',         floors:1, lat:'11.0163', lng:'76.9563', status:'active',  desc:'Football and athletics ground'},
+    {id:'main_gate',    name:'Main Gate / Entrance',     type:'Administrative', floors:1, lat:'11.0158', lng:'76.9555', status:'active',  desc:'Main campus entry and security'},
+  ],
+  rooms: [
+    {id:'MB_PC',   name:'Principal Office',         bldg:'main_block',   floor:'GF', type:'Office',    cap:10,  access:'yes', notes:''},
+    {id:'MB_VPC',  name:'Vice Principal Office',    bldg:'main_block',   floor:'GF', type:'Office',    cap:8,   access:'yes', notes:''},
+    {id:'MB_101',  name:'Classroom MB-101',         bldg:'main_block',   floor:'GF', type:'Classroom', cap:60,  access:'yes', notes:''},
+    {id:'MB_102',  name:'Classroom MB-102',         bldg:'main_block',   floor:'GF', type:'Classroom', cap:60,  access:'yes', notes:''},
+    {id:'MB_201',  name:'Classroom MB-201',         bldg:'main_block',   floor:'1F', type:'Classroom', cap:60,  access:'no',  notes:''},
+    {id:'MB_SH',   name:'Seminar Hall',             bldg:'main_block',   floor:'1F', type:'Hall / Auditorium', cap:120, access:'no', notes:''},
+    {id:'MB_EC',   name:'Examination Cell',         bldg:'main_block',   floor:'GF', type:'Office',    cap:15,  access:'yes', notes:''},
+    {id:'IT_L1',   name:'Computer Lab IT-1',        bldg:'it_block',     floor:'GF', type:'Laboratory', cap:40, access:'yes', notes:'40 PCs, AC'},
+    {id:'IT_L2',   name:'Computer Lab IT-2',        bldg:'it_block',     floor:'GF', type:'Laboratory', cap:40, access:'yes', notes:'40 PCs'},
+    {id:'IT_NL',   name:'Networking Lab',           bldg:'it_block',     floor:'1F', type:'Laboratory', cap:30, access:'no',  notes:'Cisco equipment'},
+    {id:'IT_HL',   name:'Hardware Lab',             bldg:'it_block',     floor:'1F', type:'Laboratory', cap:30, access:'no',  notes:''},
+    {id:'SC_PH',   name:'Physics Lab',              bldg:'it_block',     floor:'GF', type:'Laboratory', cap:35, access:'yes', notes:''},
+    {id:'SC_CH',   name:'Chemistry Lab',            bldg:'it_block',     floor:'GF', type:'Laboratory', cap:35, access:'yes', notes:''},
+    {id:'LIB_MR',  name:'Main Reading Hall',        bldg:'library',      floor:'GF', type:'Library Section', cap:80, access:'yes', notes:''},
+    {id:'LIB_DL',  name:'Digital Library',          bldg:'library',      floor:'GF', type:'Library Section', cap:30, access:'yes', notes:'20 PCs'},
+    {id:'MBA_101', name:'Classroom MBA-101',        bldg:'mba_block',    floor:'GF', type:'Classroom', cap:50, access:'yes', notes:''},
+    {id:'MBA_GD',  name:'Group Discussion Room',    bldg:'mba_block',    floor:'1F', type:'Classroom', cap:20, access:'no',  notes:''},
+    {id:'AUD_MH',  name:'Main Auditorium Hall',     bldg:'multi_aud',    floor:'GF', type:'Hall / Auditorium', cap:500, access:'yes', notes:''},
+    {id:'OA_STG',  name:'Open Stage',               bldg:'open_air_aud', floor:'GF', type:'Hall / Auditorium', cap:300, access:'yes', notes:''},
+    {id:'CNT_DA',  name:'Main Dining Area',         bldg:'canteen',      floor:'GF', type:'Other',    cap:150, access:'yes', notes:''},
+    {id:'GH_WD',   name:'Warden Office (Girls)',    bldg:'girls_hostel', floor:'GF', type:'Office',   cap:5,   access:'yes', notes:''},
+    {id:'BH_WD',   name:'Warden Office (Boys)',     bldg:'boys_hostel',  floor:'GF', type:'Office',   cap:5,   access:'yes', notes:''},
+    {id:'GT_SC',   name:'Security Cabin',           bldg:'main_gate',    floor:'GF', type:'Office',   cap:4,   access:'yes', notes:'24hr security'},
+  ],
+  nodes: [
+    {id:'N_GATE',  label:'Main Gate',               type:'gate',     x:305, y:450, bldg:'main_gate',    access:'yes'},
+    {id:'N_MAIN',  label:'Main Block',              type:'building', x:295, y:400, bldg:'main_block',   access:'yes'},
+    {id:'N_OAA',   label:'Open Air Auditorium',     type:'building', x:270, y:330, bldg:'open_air_aud', access:'yes'},
+    {id:'N_GLOB',  label:'Globus Block',            type:'building', x:220, y:265, bldg:'globus_block', access:'yes'},
+    {id:'N_MBA',   label:'MBA Block',               type:'building', x:475, y:340, bldg:'mba_block',    access:'yes'},
+    {id:'N_IT',    label:'IT / Science Block',      type:'building', x:405, y:260, bldg:'it_block',     access:'yes'},
+    {id:'N_LIB',   label:'Library / Old Block',     type:'building', x:415, y:185, bldg:'library',      access:'yes'},
+    {id:'N_MAUD',  label:'Multipurpose Auditorium', type:'building', x:295, y:185, bldg:'multi_aud',    access:'yes'},
+    {id:'N_CNT',   label:'Canteen',                 type:'building', x:75,  y:200, bldg:'canteen',      access:'yes'},
+    {id:'N_GH',    label:'Girls Hostel',            type:'building', x:75,  y:270, bldg:'girls_hostel', access:'yes'},
+    {id:'N_BH',    label:'Boys Hostel',             type:'building', x:75,  y:340, bldg:'boys_hostel',  access:'yes'},
+    {id:'N_CKT',   label:'Cricket Ground',          type:'landmark', x:315, y:80,  bldg:'cricket_gnd',  access:'yes'},
+    {id:'N_FB',    label:'Football Ground',         type:'landmark', x:525, y:450, bldg:'football_gnd', access:'yes'},
+    {id:'N_JCT1',  label:'Central Junction',        type:'junction', x:330, y:290, bldg:'',             access:'yes'},
+    {id:'N_JCT2',  label:'North Junction',          type:'junction', x:330, y:155, bldg:'',             access:'yes'},
+  ],
+  edges: [
+    {from:'N_GATE', to:'N_MAIN',  dist:60,  type:'outdoor',  bidir:'yes'},
+    {from:'N_MAIN', to:'N_OAA',   dist:45,  type:'outdoor',  bidir:'yes'},
+    {from:'N_MAIN', to:'N_MBA',   dist:65,  type:'outdoor',  bidir:'yes'},
+    {from:'N_MAIN', to:'N_JCT1',  dist:30,  type:'outdoor',  bidir:'yes'},
+    {from:'N_OAA',  to:'N_GLOB',  dist:55,  type:'outdoor',  bidir:'yes'},
+    {from:'N_OAA',  to:'N_MAUD',  dist:90,  type:'outdoor',  bidir:'yes'},
+    {from:'N_GLOB', to:'N_IT',    dist:80,  type:'outdoor',  bidir:'yes'},
+    {from:'N_GLOB', to:'N_CNT',   dist:65,  type:'outdoor',  bidir:'yes'},
+    {from:'N_MBA',  to:'N_IT',    dist:70,  type:'outdoor',  bidir:'yes'},
+    {from:'N_MBA',  to:'N_FB',    dist:85,  type:'outdoor',  bidir:'yes'},
+    {from:'N_IT',   to:'N_LIB',   dist:60,  type:'outdoor',  bidir:'yes'},
+    {from:'N_LIB',  to:'N_MAUD',  dist:80,  type:'outdoor',  bidir:'yes'},
+    {from:'N_LIB',  to:'N_JCT2',  dist:50,  type:'outdoor',  bidir:'yes'},
+    {from:'N_MAUD', to:'N_CKT',   dist:95,  type:'outdoor',  bidir:'yes'},
+    {from:'N_MAUD', to:'N_JCT2',  dist:55,  type:'outdoor',  bidir:'yes'},
+    {from:'N_CNT',  to:'N_GH',    dist:55,  type:'outdoor',  bidir:'yes'},
+    {from:'N_GH',   to:'N_BH',    dist:38,  type:'outdoor',  bidir:'yes'},
+    {from:'N_BH',   to:'N_GATE',  dist:72,  type:'outdoor',  bidir:'yes'},
+    {from:'N_JCT1', to:'N_JCT2',  dist:140, type:'road',     bidir:'yes'},
+  ],
+  logs: []
+};
+
+// ══════════════════════════════════════════
+// LOG
+// ══════════════════════════════════════════
+function addLog(type, msg) {
+  const ts = new Date().toLocaleTimeString();
+  DB.logs.unshift({type, msg, ts});
+  renderLogs();
+}
+function renderLogs() {
+  const box = document.getElementById('logBox');
+  if (!box) return;
+  box.innerHTML = DB.logs.map(l =>
+    `<div class="log-entry"><span class="log-ts">[${l.ts}]</span><span class="log-${l.type==='error'?'err':l.type==='info'?'info':'ok'}">${l.msg}</span></div>`
+  ).join('');
+}
+function clearLogs() { DB.logs = []; renderLogs(); showToast('Logs cleared','warn'); }
+
+// ══════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(el) el.classList.add('active');
+  if(name==='mapview') renderMapView();
+  if(name==='export') refreshExportPreview();
+  if(name==='rooms') refreshBuildingDropdowns();
+  if(name==='nodes') refreshBuildingDropdowns();
+  if(name==='edges') refreshNodeDropdowns();
+}
+
+function switchTab(prefix, tab, el) {
+  el.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById(prefix+'-tab-add').style.display = tab==='add'?'block':'none';
+  document.getElementById(prefix+'-tab-list').style.display= tab==='list'?'block':'none';
+  if(tab==='list') {
+    if(prefix==='bldg') renderBldgList();
+    if(prefix==='room') renderRoomList();
+    if(prefix==='node') renderNodeList();
+    if(prefix==='edge') renderEdgeList();
+  }
+}
+
+// ══════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════
+let _toastTimer;
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = (type==='success'?'✅ ':type==='error'?'❌ ':'⚠ ') + msg;
+  t.className = 'toast show '+type;
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ══════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════
+function refreshDashboard() {
+  document.getElementById('stat-bldg').textContent  = DB.buildings.length;
+  document.getElementById('stat-rooms').textContent = DB.rooms.length;
+  document.getElementById('stat-nodes').textContent = DB.nodes.length;
+  document.getElementById('stat-edges').textContent = DB.edges.length;
+
+  const tbody = document.getElementById('dash-bldg-body');
+  tbody.innerHTML = DB.buildings.map((b,i) => {
+    const rc = DB.rooms.filter(r=>r.bldg===b.id).length;
+    const sc = b.status==='active'?'badge-green':b.status==='maintenance'?'badge-warn':'badge-red';
+    return `<tr>
+      <td style="color:var(--txt-muted);font-family:var(--mono)">${i+1}</td>
+      <td>${b.name}</td>
+      <td><span class="badge badge-blue">${b.type}</span></td>
+      <td style="font-family:var(--mono);color:var(--accent)">${rc}</td>
+      <td><span class="badge ${sc}">${b.status}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// BUILDINGS CRUD
+// ══════════════════════════════════════════
+function addBuilding() {
+  const id     = document.getElementById('b-id').value.trim();
+  const name   = document.getElementById('b-name').value.trim();
+  const type   = document.getElementById('b-type').value;
+  const floors = document.getElementById('b-floors').value;
+  const lat    = document.getElementById('b-lat').value.trim();
+  const lng    = document.getElementById('b-lng').value.trim();
+  const status = document.getElementById('b-status').value;
+  const desc   = document.getElementById('b-desc').value.trim();
+  if (!id||!name||!type) { showToast('Fill required fields (ID, Name, Type)','error'); return; }
+  if (DB.buildings.find(b=>b.id===id)) { showToast('Building ID already exists','error'); return; }
+  DB.buildings.push({id,name,type,floors:parseInt(floors)||1,lat,lng,status,desc});
+  addLog('ok', `Building added: "${name}" [${id}]`);
+  showToast('Building added successfully');
+  refreshDashboard();
+  refreshBuildingDropdowns();
+  clearBuildingForm();
+}
+function clearBuildingForm() {
+  ['b-id','b-name','b-floors','b-lat','b-lng','b-desc'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('b-type').value='';
+  document.getElementById('b-status').value='active';
+}
+function deleteBuilding(id) {
+  if(!confirm('Delete this building?')) return;
+  DB.buildings = DB.buildings.filter(b=>b.id!==id);
+  addLog('err', `Building deleted: [${id}]`);
+  showToast('Building deleted','warn');
+  refreshDashboard(); renderBldgList();
+}
+function renderBldgList() {
+  const tbody = document.getElementById('bldg-list-body');
+  document.getElementById('bldg-count-lbl').textContent = DB.buildings.length + ' records';
+  tbody.innerHTML = DB.buildings.map(b => {
+    const sc = b.status==='active'?'badge-green':b.status==='maintenance'?'badge-warn':'badge-red';
+    return `<tr>
+      <td style="font-family:var(--mono);color:var(--accent);font-size:0.75rem">${b.id}</td>
+      <td>${b.name}</td>
+      <td><span class="badge badge-blue">${b.type}</span></td>
+      <td style="font-family:var(--mono)">${b.floors}</td>
+      <td style="font-family:var(--mono);font-size:0.72rem;color:var(--txt-muted)">${b.lat||'—'}, ${b.lng||'—'}</td>
+      <td><span class="badge ${sc}">${b.status}</span></td>
+      <td>
+        <button class="act-btn del" onclick="deleteBuilding('${b.id}')" title="Delete">🗑</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// ROOMS CRUD
+// ══════════════════════════════════════════
+function refreshBuildingDropdowns() {
+  ['r-bldg','n-bldg'].forEach(sid => {
+    const sel = document.getElementById(sid);
+    if (!sel) return;
+    const cur = sel.value;
+    const base = sid==='n-bldg' ? '<option value="">— None —</option>' : '<option value="">Select Building</option>';
+    sel.innerHTML = base + DB.buildings.map(b=>`<option value="${b.id}"${b.id===cur?' selected':''}>${b.name}</option>`).join('');
+  });
+}
+function addRoom() {
+  const id     = document.getElementById('r-id').value.trim();
+  const name   = document.getElementById('r-name').value.trim();
+  const bldg   = document.getElementById('r-bldg').value;
+  const floor  = document.getElementById('r-floor').value;
+  const type   = document.getElementById('r-type').value;
+  const cap    = document.getElementById('r-cap').value;
+  const access = document.getElementById('r-access').value;
+  const notes  = document.getElementById('r-notes').value.trim();
+  if (!id||!name||!bldg) { showToast('Fill required fields (ID, Name, Building)','error'); return; }
+  if (DB.rooms.find(r=>r.id===id)) { showToast('Room ID already exists','error'); return; }
+  DB.rooms.push({id,name,bldg,floor,type,cap:parseInt(cap)||0,access,notes});
+  addLog('ok', `Room added: "${name}" [${id}] → ${bldg}`);
+  showToast('Room added successfully');
+  refreshDashboard(); clearRoomForm();
+}
+function clearRoomForm() {
+  ['r-id','r-name','r-cap','r-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('r-bldg').value='';
+}
+function deleteRoom(id) {
+  if(!confirm('Delete this room?')) return;
+  DB.rooms = DB.rooms.filter(r=>r.id!==id);
+  addLog('err',`Room deleted: [${id}]`);
+  showToast('Room deleted','warn');
+  refreshDashboard(); renderRoomList();
+}
+function renderRoomList() {
+  const tbody = document.getElementById('room-list-body');
+  document.getElementById('room-count-lbl').textContent = DB.rooms.length + ' records';
+  tbody.innerHTML = DB.rooms.map(r => {
+    const bname = (DB.buildings.find(b=>b.id===r.bldg)||{name:r.bldg}).name;
+    const ac = r.access==='yes'?'badge-green':r.access==='partial'?'badge-warn':'badge-red';
+    return `<tr>
+      <td style="font-family:var(--mono);color:var(--accent);font-size:0.72rem">${r.id}</td>
+      <td>${r.name}</td>
+      <td style="font-size:0.78rem;color:var(--txt-muted)">${bname}</td>
+      <td><span class="badge badge-blue">${r.floor}</span></td>
+      <td style="font-size:0.78rem">${r.type}</td>
+      <td style="font-family:var(--mono)">${r.cap}</td>
+      <td><button class="act-btn del" onclick="deleteRoom('${r.id}')" title="Delete">🗑</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// NODES CRUD
+// ══════════════════════════════════════════
+function refreshNodeDropdowns() {
+  ['e-from','e-to'].forEach(sid => {
+    const sel = document.getElementById(sid);
+    if(!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">Select Node</option>` +
+      DB.nodes.map(n=>`<option value="${n.id}"${n.id===cur?' selected':''}>${n.label}</option>`).join('');
+  });
+}
+function addNode() {
+  const id     = document.getElementById('n-id').value.trim();
+  const label  = document.getElementById('n-label').value.trim();
+  const x      = parseInt(document.getElementById('n-x').value);
+  const y      = parseInt(document.getElementById('n-y').value);
+  const type   = document.getElementById('n-type').value;
+  const bldg   = document.getElementById('n-bldg').value;
+  const access = document.getElementById('n-access').value;
+  if (!id||!label||isNaN(x)||isNaN(y)) { showToast('Fill required fields','error'); return; }
+  if (DB.nodes.find(n=>n.id===id)) { showToast('Node ID already exists','error'); return; }
+  DB.nodes.push({id,label,type,x,y,bldg,access});
+  addLog('ok',`Node added: "${label}" [${id}] at (${x},${y})`);
+  showToast('Node added successfully');
+  refreshDashboard(); renderMapView(); clearNodeForm();
+}
+function clearNodeForm() {
+  ['n-id','n-label','n-x','n-y'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('n-bldg').value='';
+}
+function deleteNode(id) {
+  if(!confirm('Delete this node? Connected edges will also be removed.')) return;
+  DB.nodes  = DB.nodes.filter(n=>n.id!==id);
+  DB.edges  = DB.edges.filter(e=>e.from!==id&&e.to!==id);
+  addLog('err',`Node deleted: [${id}]`);
+  showToast('Node deleted','warn');
+  refreshDashboard(); renderNodeList(); renderMapView();
+}
+function renderNodeList() {
+  const tbody = document.getElementById('node-list-body');
+  document.getElementById('node-count-lbl').textContent = DB.nodes.length + ' records';
+  tbody.innerHTML = DB.nodes.map(n => {
+    const bname = n.bldg ? (DB.buildings.find(b=>b.id===n.bldg)||{name:n.bldg}).name : '—';
+    const tc = n.type==='building'?'badge-green':n.type==='gate'?'badge-warn':'badge-blue';
+    const ac = n.access==='yes'?'badge-green':'badge-red';
+    return `<tr>
+      <td style="font-family:var(--mono);color:var(--accent);font-size:0.72rem">${n.id}</td>
+      <td>${n.label}</td>
+      <td><span class="badge ${tc}">${n.type}</span></td>
+      <td style="font-family:var(--mono)">${n.x}</td>
+      <td style="font-family:var(--mono)">${n.y}</td>
+      <td style="font-size:0.78rem;color:var(--txt-muted)">${bname}</td>
+      <td><span class="badge ${ac}">${n.access}</span></td>
+      <td><button class="act-btn del" onclick="deleteNode('${n.id}')" title="Delete">🗑</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// EDGES CRUD
+// ══════════════════════════════════════════
+function addEdge() {
+  const from  = document.getElementById('e-from').value;
+  const to    = document.getElementById('e-to').value;
+  const dist  = parseInt(document.getElementById('e-dist').value);
+  const type  = document.getElementById('e-type').value;
+  const bidir = document.getElementById('e-bidir').value;
+  if (!from||!to||isNaN(dist)) { showToast('Fill all fields','error'); return; }
+  if (from===to) { showToast('From and To cannot be same node','error'); return; }
+  const dup = DB.edges.find(e=>(e.from===from&&e.to===to)||(e.bidir==='yes'&&e.from===to&&e.to===from));
+  if(dup) { showToast('Edge already exists between these nodes','error'); return; }
+  DB.edges.push({from,to,dist,type,bidir});
+  const fn = (DB.nodes.find(n=>n.id===from)||{label:from}).label;
+  const tn = (DB.nodes.find(n=>n.id===to)||{label:to}).label;
+  addLog('ok',`Edge added: "${fn}" ↔ "${tn}" [${dist}m]`);
+  showToast('Edge added successfully');
+  refreshDashboard(); renderMapView(); clearEdgeForm();
+}
+function clearEdgeForm() {
+  document.getElementById('e-from').value='';
+  document.getElementById('e-to').value='';
+  document.getElementById('e-dist').value='';
+}
+function deleteEdge(idx) {
+  if(!confirm('Delete this edge?')) return;
+  DB.edges.splice(idx,1);
+  addLog('err','Edge deleted');
+  showToast('Edge deleted','warn');
+  refreshDashboard(); renderEdgeList(); renderMapView();
+}
+function renderEdgeList() {
+  const tbody = document.getElementById('edge-list-body');
+  document.getElementById('edge-count-lbl').textContent = DB.edges.length + ' records';
+  tbody.innerHTML = DB.edges.map((e,i) => {
+    const fn = (DB.nodes.find(n=>n.id===e.from)||{label:e.from}).label;
+    const tn = (DB.nodes.find(n=>n.id===e.to)||{label:e.to}).label;
+    const tc = e.type==='indoor'?'badge-blue':e.type==='stairs'?'badge-warn':'badge-green';
+    return `<tr>
+      <td style="color:var(--accent);font-size:0.82rem">${fn}</td>
+      <td style="color:var(--accent3);font-size:0.82rem">${tn}</td>
+      <td style="font-family:var(--mono)">${e.dist}m</td>
+      <td><span class="badge ${tc}">${e.type}</span></td>
+      <td><span class="badge ${e.bidir==='yes'?'badge-green':'badge-red'}">${e.bidir==='yes'?'↔':'→'}</span></td>
+      <td><button class="act-btn del" onclick="deleteEdge(${i})" title="Delete">🗑</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+// MAP VIEW RENDER
+// ══════════════════════════════════════════
+const NODE_COLORS = {building:'#00ffb3',junction:'#0088ff',landmark:'#ffaa00',gate:'#ff4f7b',stairs:'#cc88ff'};
+
+function renderMapView() {
+  const edgesG = document.getElementById('svgEdges');
+  const nodesG = document.getElementById('svgNodes');
+  if(!edgesG||!nodesG) return;
+  edgesG.innerHTML=''; nodesG.innerHTML='';
+
+  // draw edges
+  DB.edges.forEach(e=>{
+    const fn = DB.nodes.find(n=>n.id===e.from);
+    const tn = DB.nodes.find(n=>n.id===e.to);
+    if(!fn||!tn) return;
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',fn.x);line.setAttribute('y1',fn.y);
+    line.setAttribute('x2',tn.x);line.setAttribute('y2',tn.y);
+    line.setAttribute('stroke','rgba(0,255,180,0.25)');
+    line.setAttribute('stroke-width','2');
+    line.setAttribute('class','edge-line');
+    // distance label
+    const mx=(fn.x+tn.x)/2, my=(fn.y+tn.y)/2;
+    const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x',mx);txt.setAttribute('y',my-4);
+    txt.setAttribute('text-anchor','middle');txt.setAttribute('fill','rgba(0,255,180,0.45)');
+    txt.setAttribute('font-size','8');txt.setAttribute('font-family','Share Tech Mono,monospace');
+    txt.textContent=e.dist+'m';
+    edgesG.appendChild(line);edgesG.appendChild(txt);
+  });
+
+  // draw nodes
+  DB.nodes.forEach(n=>{
+    const col = NODE_COLORS[n.type]||'#00ffb3';
+    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('class','node-dot');
+    g.style.cursor='pointer';
+    // glow circle
+    const glow=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    glow.setAttribute('cx',n.x);glow.setAttribute('cy',n.y);glow.setAttribute('r','14');
+    glow.setAttribute('fill',col.replace(')',',0.08)').replace('rgb','rgba').replace('#',''));
+    glow.setAttribute('fill',col+'22');
+    // main circle
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',n.x);c.setAttribute('cy',n.y);c.setAttribute('r','7');
+    c.setAttribute('fill',col);c.setAttribute('stroke','#000');c.setAttribute('stroke-width','1.5');
+    // label
+    const lbl=document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x',n.x+11);lbl.setAttribute('y',n.y+4);
+    lbl.setAttribute('fill',col);lbl.setAttribute('font-size','8.5');
+    lbl.setAttribute('font-family','Share Tech Mono,monospace');
+    lbl.textContent=n.label;
+    g.appendChild(glow);g.appendChild(c);g.appendChild(lbl);
+    g.addEventListener('click',()=>inspectNode(n));
+    nodesG.appendChild(g);
+  });
+}
+
+function inspectNode(n) {
+  const bar = document.getElementById('nodeInfoBar');
+  const bname = n.bldg ? (DB.buildings.find(b=>b.id===n.bldg)||{name:n.bldg}).name : 'None';
+  const rooms = DB.rooms.filter(r=>r.bldg===n.bldg).length;
+  bar.innerHTML=`
+    <span class="ni-label">ID:</span><span class="ni-val">${n.id}</span>
+    <span class="ni-label">Label:</span><span class="ni-val">${n.label}</span>
+    <span class="ni-label">Type:</span><span class="ni-val">${n.type}</span>
+    <span class="ni-label">Coords:</span><span class="ni-val">(${n.x}, ${n.y})</span>
+    <span class="ni-label">Building:</span><span class="ni-val">${bname}</span>
+    <span class="ni-label">Rooms:</span><span class="ni-val">${rooms}</span>
+    <span class="ni-label">Access:</span><span class="ni-val">${n.access}</span>
+  `;
+}
+
+// ══════════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════════
+function refreshExportPreview() {
+  const preview = {
+    buildings: DB.buildings.length,
+    rooms:     DB.rooms.length,
+    nodes:     DB.nodes.length,
+    edges:     DB.edges.length,
+    sample_building: DB.buildings[0]||{},
+    sample_node:     DB.nodes[0]||{},
+    sample_edge:     DB.edges[0]||{}
+  };
+  document.getElementById('jsonPreview').textContent = JSON.stringify(preview,null,2);
+}
+
+function exportJSON() {
+  const data = JSON.stringify({
+    metadata: { college:'SNMV', system:'SmartPath', exported: new Date().toISOString() },
+    buildings: DB.buildings,
+    rooms:     DB.rooms,
+    nodes:     DB.nodes,
+    edges:     DB.edges
+  }, null, 2);
+  downloadFile('smartpath_mapdata.json', data, 'application/json');
+  addLog('info','JSON export downloaded');
+  showToast('JSON exported successfully');
+}
+
+function exportCSV() {
+  const bHead = 'ID,Name,Type,Floors,Latitude,Longitude,Status,Description\n';
+  const bRows = DB.buildings.map(b=>`${b.id},"${b.name}",${b.type},${b.floors},${b.lat},${b.lng},${b.status},"${b.desc}"`).join('\n');
+  const rHead = '\n\nID,Name,Building,Floor,Type,Capacity,Accessible,Notes\n';
+  const rRows = DB.rooms.map(r=>`${r.id},"${r.name}",${r.bldg},${r.floor},${r.type},${r.cap},${r.access},"${r.notes}"`).join('\n');
+  downloadFile('smartpath_mapdata.csv', bHead+bRows+rHead+rRows, 'text/csv');
+  addLog('info','CSV export downloaded');
+  showToast('CSV exported successfully');
+}
+
+function downloadFile(filename, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content],{type}));
+  a.download = filename;
+  a.click();
+}
+
+// ══════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', ()=>{
+  refreshBuildingDropdowns();
+  refreshNodeDropdowns();
+});
+</script>
+</body>
+</html>

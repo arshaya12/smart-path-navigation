@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartPath – Location Input | SNMV Campus Navigator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg-deep:    #050d1a;
+      --bg-panel:   #0a1628;
+      --bg-card:    #0f1f38;
+      --accent:     #00d4ff;
+      --accent2:    #0066ff;
+      --accent3:    #7c3aed;
+      --success:    #00e676;
+      --warning:    #ffab00;
+      --text-main:  #e8f4ff;
+      --text-muted: #6b8caf;
+      --border:     rgba(0, 212, 255, 0.18);
+      --glow:       0 0 24px rgba(0, 212, 255, 0.25);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-deep);
+      font-family: 'Exo 2', sans-serif;
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── animated grid bg ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── floating orbs ── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    .orb-1 { width:420px; height:420px; background:rgba(0,102,255,0.12); top:-100px; left:-80px; }
+    .orb-2 { width:300px; height:300px; background:rgba(124,58,237,0.1); bottom:50px; right:-60px; animation-delay: -5s; }
+    .orb-3 { width:200px; height:200px; background:rgba(0,212,255,0.08); top:40%; left:60%; animation-delay: -9s; }
+
+    @keyframes drift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(30px, 20px) scale(1.05); }
+    }
+
+    /* ── header ── */
+    header {
+      position: relative; z-index: 10;
+      width: 100%; padding: 24px 40px 0;
+      display: flex; align-items: center; gap: 16px;
+    }
+    .logo-ring {
+      width: 48px; height: 48px;
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: var(--glow);
+      animation: spin 12s linear infinite;
+    }
+    .logo-ring svg { width: 26px; height: 26px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .brand { line-height: 1; }
+    .brand-name {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.35rem; font-weight: 900;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      letter-spacing: 3px;
+    }
+    .brand-sub { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
+
+    /* ── main wrapper ── */
+    main {
+      position: relative; z-index: 10;
+      width: 100%; max-width: 860px;
+      padding: 40px 24px 60px;
+    }
+
+    /* ── page title ── */
+    .page-title {
+      text-align: center; margin-bottom: 36px;
+    }
+    .page-title h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: clamp(1.4rem, 4vw, 2rem);
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: 2px;
+    }
+    .page-title p { color: var(--text-muted); margin-top: 8px; font-size: 0.95rem; }
+    .title-line {
+      width: 80px; height: 3px; margin: 14px auto 0;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    /* ── card ── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px 40px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5), var(--glow);
+      backdrop-filter: blur(10px);
+      position: relative; overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), var(--accent3), transparent);
+    }
+
+    /* ── section heading ── */
+    .section-label {
+      font-size: 0.7rem; letter-spacing: 3px; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 20px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .section-label::after {
+      content: ''; flex: 1; height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
+    }
+
+    /* ── form grid ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 8px; }
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 1.5px;
+      text-transform: uppercase; color: var(--text-muted);
+    }
+
+    .input-wrap { position: relative; }
+    .input-wrap .icon {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      color: var(--text-muted); pointer-events: none;
+      font-size: 1rem; transition: color 0.3s;
+    }
+
+    input[type="text"], select, textarea {
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid rgba(0,212,255,0.15);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.95rem;
+      padding: 13px 14px 13px 42px;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    textarea { padding-left: 42px; resize: vertical; min-height: 80px; }
+    select { appearance: none; cursor: pointer; }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,0.12);
+    }
+    input:focus + .icon, select:focus + .icon { color: var(--accent); }
+    .input-wrap:focus-within .icon { color: var(--accent); }
+
+    input::placeholder, textarea::placeholder { color: #2d4a66; }
+
+    /* ── swap button ── */
+    .swap-row {
+      display: flex; justify-content: center; align-items: center;
+      gap: 12px; margin: 6px 0;
+    }
+    .swap-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      width: 42px; height: 42px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--accent);
+      font-size: 1.1rem;
+      transition: background 0.3s, transform 0.4s, box-shadow 0.3s;
+    }
+    .swap-btn:hover {
+      background: rgba(0,212,255,0.1);
+      transform: rotate(180deg);
+      box-shadow: var(--glow);
+    }
+    .swap-line { flex: 1; height: 1px; background: var(--border); }
+
+    /* ── preference toggles ── */
+    .prefs-row {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px;
+    }
+    .pref-chip {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      cursor: pointer;
+      font-size: 0.85rem; color: var(--text-muted);
+      transition: all 0.3s;
+      user-select: none;
+    }
+    .pref-chip input { display: none; }
+    .pref-chip.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(0,212,255,0.08);
+      box-shadow: 0 0 12px rgba(0,212,255,0.15);
+    }
+    .pref-chip .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--text-muted); transition: background 0.3s;
+    }
+    .pref-chip.active .dot { background: var(--accent); }
+
+    /* ── floor selector ── */
+    .floor-btns {
+      display: flex; gap: 10px; flex-wrap: wrap;
+    }
+    .floor-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 20px;
+      cursor: pointer; color: var(--text-muted);
+      font-family: 'Exo 2', sans-serif;
+      font-size: 0.85rem; font-weight: 600;
+      letter-spacing: 1px;
+      transition: all 0.3s;
+    }
+    .floor-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+    .floor-btn.active {
+      background: rgba(0,102,255,0.18);
+      border-color: var(--accent2);
+      color: var(--accent2);
+      box-shadow: 0 0 14px rgba(0,102,255,0.2);
+    }
+
+    /* ── divider ── */
+    .divider { height: 1px; background: var(--border); margin: 28px 0; }
+
+    /* ── action buttons ── */
+    .actions { display: flex; gap: 14px; margin-top: 28px; }
+    .btn {
+      flex: 1; padding: 15px;
+      border: none; border-radius: 10px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.8rem; font-weight: 700;
+      letter-spacing: 2px; cursor: pointer;
+      transition: all 0.35s;
+      position: relative; overflow: hidden;
+    }
+    .btn::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: white;
+      opacity: 0; transition: opacity 0.3s;
+    }
+    .btn:active::after { opacity: 0.08; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #001428;
+      box-shadow: 0 4px 20px rgba(0,102,255,0.4);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(0,212,255,0.45);
+    }
+
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(0,212,255,0.06);
+    }
+
+    /* ── route result panel ── */
+    #resultPanel {
+      display: none;
+      margin-top: 24px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(0,230,118,0.25);
+      border-radius: 14px;
+      padding: 24px 28px;
+      animation: slideUp 0.45s cubic-bezier(.16,1,.3,1);
+    }
+    #resultPanel.show { display: block; }
+
+    @keyframes slideUp {
+      from { opacity:0; transform: translateY(16px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    .result-header {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 18px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.85rem; color: var(--success);
+      letter-spacing: 2px;
+    }
+    .result-header .pulse {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+      animation: blink 1.2s ease infinite;
+    }
+    @keyframes blink {
+      0%,100% { opacity:1; } 50% { opacity:0.3; }
+    }
+
+    .route-info {
+      display: grid; grid-template-columns: repeat(3,1fr); gap: 14px;
+      margin-bottom: 18px;
+    }
+    .route-stat {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px; text-align: center;
+    }
+    .route-stat .val {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.4rem; font-weight: 700;
+      color: var(--accent);
+    }
+    .route-stat .key { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 1px; margin-top: 4px; }
+
+    .path-display {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      font-size: 0.85rem; color: var(--text-muted);
+    }
+    .path-display .node {
+      background: rgba(0,212,255,0.1);
+      border: 1px solid rgba(0,212,255,0.2);
+      border-radius: 6px; padding: 4px 12px;
+      color: var(--accent); font-weight: 600;
+    }
+    .path-display .arrow { color: var(--text-muted); font-size: 0.75rem; }
+
+    /* ── error state ── */
+    .error-msg {
+      display: none;
+      color: #ff6b6b;
+      font-size: 0.78rem;
+      margin-top: 5px;
+    }
+    .error-msg.show { display: block; }
+
+    /* ── responsive ── */
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .form-group.full { grid-column: 1; }
+      .card { padding: 24px 18px; }
+      .actions { flex-direction: column; }
+      .route-info { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- floating bg orbs -->
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <!-- header -->
+  
+<!-- TOP NAV -->
+<nav style="position:relative;z-index:100;background:rgba(5,13,26,0.95);border-bottom:1px solid rgba(0,212,255,0.15);padding:0 32px;height:52px;display:flex;align-items:center;justify-content:space-between;backdrop-filter:blur(12px);">
+  <div style="display:flex;align-items:center;gap:20px;">
+    <a href="index.html" style="font-family:'Orbitron',monospace;font-size:0.75rem;letter-spacing:2px;color:#00d4ff;text-decoration:none;">🏠 HOME</a>
+    <span style="color:rgba(0,212,255,0.2);">|</span>
+    <span style="font-family:'Orbitron',monospace;font-size:0.7rem;letter-spacing:2px;color:rgba(0,212,255,0.5);">MODULE 01 · LOCATION INPUT</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <a href="smartpath_snmv_navigation.html" style="font-family:'Orbitron',monospace;font-size:0.68rem;letter-spacing:1.5px;color:#6b8caf;text-decoration:none;" onmouseover="this.style.color='#00d4ff'" onmouseout="this.style.color='#6b8caf'">MAP →</a>
+    <a href="smartpath_navigation_processing.html" style="font-family:'Orbitron',monospace;font-size:0.68rem;letter-spacing:1.5px;color:#6b8caf;text-decoration:none;" onmouseover="this.style.color='#00d4ff'" onmouseout="this.style.color='#6b8caf'">PROCESS →</a>
+    <a href="login.html" style="font-family:'Orbitron',monospace;font-size:0.68rem;letter-spacing:1.5px;background:rgba(0,212,255,0.08);border:1px solid rgba(0,212,255,0.2);color:#00d4ff;padding:5px 12px;border-radius:6px;text-decoration:none;">🔑 LOGIN</a>
+  </div>
+</nav>
+
+<header>
+    <div class="logo-ring">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="1.8">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+        <path d="M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>
+      </svg>
+    </div>
+    <div class="brand">
+      <div class="brand-name">SMARTPATH</div>
+      <div class="brand-sub">SNMV Indoor Navigation &nbsp;·&nbsp; Bharathiar University</div>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-title">
+      <h1>LOCATION INPUT MODULE</h1>
+      <p>Enter your origin and destination to compute the optimal campus route</p>
+      <div class="title-line"></div>
+    </div>
+
+    <div class="card">
+
+      <!-- ── ORIGIN ── -->
+      <div class="section-label">&#9679; Origin Point</div>
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label>Building / Block</label>
+          <div class="input-wrap">
+            <span class="icon">🏢</span>
+            <select id="fromBuilding" onchange="populateRooms('from')">
+              <option value="">— Select Building —</option>
+              <option value="main">Main Block</option>
+              <option value="it">IT Block</option>
+              <option value="science">Science Block</option>
+              <option value="admin">Admin Block</option>
+              <option value="library">Library Block</option>
+              <option value="lab">Lab Complex</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Room / Location</label>
+          <div class="input-wrap">
+            <span class="icon">📍</span>
+            <select id="fromRoom">
+              <option value="">— Select Room —</option>
+            </select>
+          </div>
+          <span class="error-msg" id="fromErr">Please select an origin location.</span>
+        </div>
+
+        <div class="form-group full">
+          <label>Floor Level (Origin)</label>
+          <div class="floor-btns" id="fromFloor">
+            <button type="button" class="floor-btn active" onclick="selectFloor('from',this)">GF</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('from',this)">1F</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('from',this)">2F</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('from',this)">3F</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('from',this)">Terrace</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── swap ── -->
+      <div class="swap-row">
+        <div class="swap-line"></div>
+        <button class="swap-btn" title="Swap Locations" onclick="swapLocations()">⇅</button>
+        <div class="swap-line"></div>
+      </div>
+
+      <!-- ── DESTINATION ── -->
+      <div class="section-label">&#9679; Destination Point</div>
+      <div class="form-grid">
+
+        <div class="form-group">
+          <label>Building / Block</label>
+          <div class="input-wrap">
+            <span class="icon">🏛</span>
+            <select id="toBuilding" onchange="populateRooms('to')">
+              <option value="">— Select Building —</option>
+              <option value="main">Main Block</option>
+              <option value="it">IT Block</option>
+              <option value="science">Science Block</option>
+              <option value="admin">Admin Block</option>
+              <option value="library">Library Block</option>
+              <option value="lab">Lab Complex</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Room / Location</label>
+          <div class="input-wrap">
+            <span class="icon">🎯</span>
+            <select id="toRoom">
+              <option value="">— Select Room —</option>
+            </select>
+          </div>
+          <span class="error-msg" id="toErr">Please select a destination location.</span>
+        </div>
+
+        <div class="form-group full">
+          <label>Floor Level (Destination)</label>
+          <div class="floor-btns" id="toFloor">
+            <button type="button" class="floor-btn active" onclick="selectFloor('to',this)">GF</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('to',this)">1F</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('to',this)">2F</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('to',this)">3F</button>
+            <button type="button" class="floor-btn" onclick="selectFloor('to',this)">Terrace</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- ── PREFERENCES ── -->
+      <div class="section-label">&#9679; Navigation Preferences</div>
+      <div class="prefs-row">
+        <label class="pref-chip active" onclick="toggleChip(this)">
+          <input type="checkbox" checked/><div class="dot"></div> Shortest Path
+        </label>
+        <label class="pref-chip" onclick="toggleChip(this)">
+          <input type="checkbox"/><div class="dot"></div> Avoid Stairs
+        </label>
+        <label class="pref-chip" onclick="toggleChip(this)">
+          <input type="checkbox"/><div class="dot"></div> Accessibility Mode
+        </label>
+        <label class="pref-chip" onclick="toggleChip(this)">
+          <input type="checkbox"/><div class="dot"></div> Include Landmarks
+        </label>
+        <label class="pref-chip" onclick="toggleChip(this)">
+          <input type="checkbox"/><div class="dot"></div> Indoor Only
+        </label>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- ── ADDITIONAL INFO ── -->
+      <div class="section-label">&#9679; Additional Notes</div>
+      <div class="form-group">
+        <label>Special Instructions (optional)</label>
+        <div class="input-wrap">
+          <span class="icon" style="top:18px">📝</span>
+          <textarea id="notes" placeholder="e.g. I am using a wheelchair, need accessible route..."></textarea>
+        </div>
+      </div>
+
+      <!-- ── ACTIONS ── -->
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="resetForm()">⟳ &nbsp;RESET</button>
+        <button class="btn btn-primary" onclick="findRoute()">▶ &nbsp;FIND ROUTE</button>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:12px;">
+        <a href="smartpath_snmv_navigation.html" style="flex:1;padding:13px;border:1px solid rgba(0,212,255,0.2);border-radius:10px;font-family:'Orbitron',monospace;font-size:0.72rem;letter-spacing:2px;color:#00d4ff;text-decoration:none;text-align:center;background:rgba(0,212,255,0.05);transition:all 0.3s;" onmouseover="this.style.background='rgba(0,212,255,0.1)'" onmouseout="this.style.background='rgba(0,212,255,0.05)'">🗺 CAMPUS MAP</a>
+        <a href="smartpath_navigation_processing.html" style="flex:1;padding:13px;border:1px solid rgba(0,212,255,0.2);border-radius:10px;font-family:'Orbitron',monospace;font-size:0.72rem;letter-spacing:2px;color:#00d4ff;text-decoration:none;text-align:center;background:rgba(0,212,255,0.05);transition:all 0.3s;" onmouseover="this.style.background='rgba(0,212,255,0.1)'" onmouseout="this.style.background='rgba(0,212,255,0.05)'">⚙ PROCESSING</a>
+      </div>
+
+      <!-- ── RESULT PANEL ── -->
+      <div id="resultPanel">
+        <div class="result-header">
+          <div class="pulse"></div>
+          ROUTE COMPUTED — OPTIMAL PATH FOUND
+        </div>
+        <div class="route-info">
+          <div class="route-stat">
+            <div class="val" id="res-dist">—</div>
+            <div class="key">DISTANCE (m)</div>
+          </div>
+          <div class="route-stat">
+            <div class="val" id="res-time">—</div>
+            <div class="key">EST. WALK TIME</div>
+          </div>
+          <div class="route-stat">
+            <div class="val" id="res-nodes">—</div>
+            <div class="key">WAYPOINTS</div>
+          </div>
+        </div>
+        <div class="path-display" id="pathDisplay"></div>
+      </div>
+
+    </div><!-- /card -->
+  </main>
+
+  <script>
+    // ── Room data per building ─────────────────────────────────────────────
+    const ROOMS = {
+      main:    ["Entrance Hall","Principal Office","Examination Cell","Seminar Hall","Staff Room","Auditorium"],
+      it:      ["IT Lab 1","IT Lab 2","IT Lab 3","Server Room","HoD Office (IT)","Classroom 101","Classroom 102"],
+      science: ["Physics Lab","Chemistry Lab","Biology Lab","Research Centre","Classroom 201","Classroom 202"],
+      admin:   ["Accounts Section","HR Office","Reception","Conference Room","Records Room"],
+      library: ["Main Reading Area","Digital Library","Archive Section","Issue Counter","Reference Section"],
+      lab:     ["Hardware Lab","Networking Lab","Electronics Lab","Workshop","Project Room"],
+    };
+
+    // ── Campus graph for Dijkstra ──────────────────────────────────────────
+    const GRAPH = {
+      "Entrance Hall":   { "IT Lab 1":50,"Main Reading Area":80,"Admin Block":70 },
+      "IT Lab 1":        { "Entrance Hall":50,"IT Lab 2":20,"HoD Office (IT)":30 },
+      "IT Lab 2":        { "IT Lab 1":20,"IT Lab 3":20,"Server Room":25 },
+      "IT Lab 3":        { "IT Lab 2":20,"Project Room":60 },
+      "Server Room":     { "IT Lab 2":25,"HoD Office (IT)":15 },
+      "HoD Office (IT)": { "IT Lab 1":30,"Server Room":15,"Seminar Hall":55 },
+      "Classroom 101":   { "HoD Office (IT)":20,"Classroom 102":18 },
+      "Classroom 102":   { "Classroom 101":18,"Seminar Hall":30 },
+      "Seminar Hall":    { "Classroom 102":30,"Principal Office":40,"Auditorium":35 },
+      "Principal Office":{ "Seminar Hall":40,"Accounts Section":45 },
+      "Auditorium":      { "Seminar Hall":35,"Main Reading Area":60 },
+      "Main Reading Area":{ "Entrance Hall":80,"Auditorium":60,"Issue Counter":25 },
+      "Issue Counter":   { "Main Reading Area":25,"Digital Library":20,"Reference Section":15 },
+      "Digital Library": { "Issue Counter":20,"Archive Section":30 },
+      "Archive Section": { "Digital Library":30,"Reference Section":20 },
+      "Reference Section":{ "Issue Counter":15,"Archive Section":20 },
+      "Accounts Section":{ "Principal Office":45,"HR Office":20,"Reception":15 },
+      "HR Office":       { "Accounts Section":20,"Conference Room":25 },
+      "Conference Room": { "HR Office":25,"Records Room":18 },
+      "Reception":       { "Accounts Section":15,"Entrance Hall":30 },
+      "Records Room":    { "Conference Room":18 },
+      "Physics Lab":     { "Chemistry Lab":35,"Entrance Hall":90 },
+      "Chemistry Lab":   { "Physics Lab":35,"Biology Lab":30 },
+      "Biology Lab":     { "Chemistry Lab":30,"Research Centre":40 },
+      "Research Centre": { "Biology Lab":40,"Project Room":50 },
+      "Classroom 201":   { "Research Centre":25,"Classroom 202":18 },
+      "Classroom 202":   { "Classroom 201":18,"Biology Lab":30 },
+      "Hardware Lab":    { "Networking Lab":28,"IT Lab 3":55 },
+      "Networking Lab":  { "Hardware Lab":28,"Electronics Lab":22 },
+      "Electronics Lab": { "Networking Lab":22,"Workshop":20 },
+      "Workshop":        { "Electronics Lab":20,"Project Room":30 },
+      "Project Room":    { "Workshop":30,"Research Centre":50,"IT Lab 3":60 },
+      "Staff Room":      { "Seminar Hall":20,"HoD Office (IT)":25 },
+      "Examination Cell":{ "Principal Office":25,"Staff Room":30 },
+      "Admin Block":     { "Entrance Hall":70,"Accounts Section":30 },
+    };
+
+    // ── Dijkstra ─────────────────────────────────────────────────────────
+    function dijkstra(graph, start, end) {
+      const dist  = {}, prev  = {}, visited = new Set();
+      Object.keys(graph).forEach(n => dist[n] = Infinity);
+      dist[start] = 0;
+
+      while (true) {
+        // pick unvisited node with min dist
+        let u = null;
+        Object.keys(dist).forEach(n => {
+          if (!visited.has(n) && (u === null || dist[n] < dist[u])) u = n;
+        });
+        if (u === null || dist[u] === Infinity) break;
+        if (u === end) break;
+        visited.add(u);
+
+        const neighbors = graph[u] || {};
+        Object.entries(neighbors).forEach(([v, w]) => {
+          if (!visited.has(v)) {
+            const alt = dist[u] + w;
+            if (alt < dist[v]) { dist[v] = alt; prev[v] = u; }
+          }
+        });
+      }
+
+      // reconstruct
+      if (dist[end] === Infinity) return null;
+      const path = []; let cur = end;
+      while (cur) { path.unshift(cur); cur = prev[cur]; }
+      return { path, distance: Math.round(dist[end]) };
+    }
+
+    // ── Populate room dropdowns ────────────────────────────────────────────
+    function populateRooms(which) {
+      const bldg = document.getElementById(which + 'Building').value;
+      const sel  = document.getElementById(which + 'Room');
+      sel.innerHTML = '<option value="">— Select Room —</option>';
+      if (bldg && ROOMS[bldg]) {
+        ROOMS[bldg].forEach(r => {
+          const o = document.createElement('option');
+          o.value = r; o.textContent = r;
+          sel.appendChild(o);
+        });
+      }
+    }
+
+    // ── Floor selector ────────────────────────────────────────────────────
+    function selectFloor(which, btn) {
+      document.querySelectorAll(`#${which}Floor .floor-btn`).forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // ── Pref chip toggle ──────────────────────────────────────────────────
+    function toggleChip(el) {
+      el.classList.toggle('active');
+      const cb = el.querySelector('input');
+      cb.checked = !cb.checked;
+    }
+
+    // ── Swap locations ────────────────────────────────────────────────────
+    function swapLocations() {
+      const fb = document.getElementById('fromBuilding');
+      const tb = document.getElementById('toBuilding');
+      const [fv, tv] = [fb.value, tb.value];
+      fb.value = tv; tb.value = fv;
+      populateRooms('from'); populateRooms('to');
+    }
+
+    // ── Validate ──────────────────────────────────────────────────────────
+    function validate() {
+      let ok = true;
+      const fr = document.getElementById('fromRoom').value;
+      const tr = document.getElementById('toRoom').value;
+      const fe = document.getElementById('fromErr');
+      const te = document.getElementById('toErr');
+      if (!fr) { fe.classList.add('show'); ok = false; } else fe.classList.remove('show');
+      if (!tr) { te.classList.add('show'); ok = false; } else te.classList.remove('show');
+      return ok;
+    }
+
+    // ── Find Route ────────────────────────────────────────────────────────
+    function findRoute() {
+      if (!validate()) return;
+      const from = document.getElementById('fromRoom').value;
+      const to   = document.getElementById('toRoom').value;
+
+      if (from === to) {
+        showResult({ path:[from], distance:0 });
+        return;
+      }
+
+      // Build a merged graph with both nodes if they're not already in it
+      const g = JSON.parse(JSON.stringify(GRAPH));
+      if (!g[from]) g[from] = {};
+      if (!g[to])   g[to]   = {};
+
+      // If from/to are in same building but not in graph, link them
+      const fromBldg = document.getElementById('fromBuilding').value;
+      const toBldg   = document.getElementById('toBuilding').value;
+      // Cross-link buildings via entrance
+      if (!Object.keys(g[from]).length) g[from]["Entrance Hall"] = 80;
+      if (!Object.keys(g[to]).length)   g[to]["Entrance Hall"]   = 80;
+
+      const result = dijkstra(g, from, to);
+      if (!result) {
+        alert("No route found between selected locations. Please try different rooms.");
+        return;
+      }
+      showResult(result);
+    }
+
+    function showResult(result) {
+      const speed  = 1.2;   // m/s walking
+      const time   = result.distance === 0 ? 0 : Math.ceil(result.distance / speed / 60);
+      const nodes  = result.path.length;
+
+      document.getElementById('res-dist').textContent  = result.distance || '0';
+      document.getElementById('res-time').textContent  = time === 0 ? '0 min' : time + ' min';
+      document.getElementById('res-nodes').textContent = nodes;
+
+      const pd = document.getElementById('pathDisplay');
+      pd.innerHTML = result.path.map((n,i) =>
+        `<span class="node">${n}</span>${i < result.path.length-1 ? '<span class="arrow">▶</span>' : ''}`
+      ).join('');
+
+      const panel = document.getElementById('resultPanel');
+      panel.classList.remove('show');
+      void panel.offsetWidth;   // reflow
+      panel.classList.add('show');
+      panel.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    }
+
+    // ── Reset ─────────────────────────────────────────────────────────────
+    function resetForm() {
+      ['fromBuilding','toBuilding'].forEach(id => document.getElementById(id).value = '');
+      ['fromRoom','toRoom'].forEach(id => {
+        const s = document.getElementById(id);
+        s.innerHTML = '<option value="">— Select Room —</option>';
+      });
+      document.getElementById('notes').value = '';
+      document.querySelectorAll('.error-msg').forEach(e => e.classList.remove('show'));
+      document.querySelectorAll('.floor-btn').forEach((b,i) => {
+        b.classList.toggle('active', b.textContent === 'GF');
+      });
+      document.querySelectorAll('.pref-chip').forEach((c,i) => {
+        c.classList.toggle('active', i === 0);
+        c.querySelector('input').checked = (i === 0);
+      });
+      document.getElementById('resultPanel').classList.remove('show');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SmartPath – Indoor Navigation System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:    #0a0f1e;
+      --deep:    #0d1530;
+      --panel:   #111c3a;
+      --border:  #1e3060;
+      --accent:  #00d4ff;
+      --accent2: #0077ff;
+      --green:   #00ffb3;
+      --red:     #ff4d6d;
+      --text:    #c8d8f0;
+      --muted:   #5a7299;
+      --white:   #f0f6ff;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--navy);
+      font-family: 'Sora', sans-serif;
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: .18;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    .blob1 { width:500px; height:500px; background:#0077ff; top:-120px; left:-100px; animation-delay:0s; }
+    .blob2 { width:400px; height:400px; background:#00d4ff; bottom:-80px; right:-80px; animation-delay:4s; }
+    .blob3 { width:300px; height:300px; background:#00ffb3; top:50%; left:50%; transform:translate(-50%,-50%); animation-delay:8s; opacity:.08; }
+
+    @keyframes drift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(30px,20px) scale(1.05); }
+    }
+
+    body::after {
+      content: '';
+      position: fixed; left:0; right:0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      animation: scan 6s linear infinite;
+      z-index: 1;
+      opacity: .3;
+    }
+    @keyframes scan { from{top:-2px} to{top:100vh} }
+
+    .wrapper {
+      position: relative; z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: linear-gradient(160deg, rgba(13,21,48,.95), rgba(10,15,30,.98));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 44px 40px 40px;
+      box-shadow:
+        0 0 0 1px rgba(0,212,255,.08),
+        0 30px 80px rgba(0,0,0,.6),
+        inset 0 1px 0 rgba(255,255,255,.04);
+      animation: rise .7s cubic-bezier(.22,1,.36,1) both;
+    }
+    @keyframes rise {
+      from { opacity:0; transform:translateY(32px) scale(.97); }
+      to   { opacity:1; transform:translateY(0) scale(1); }
+    }
+
+    .logo-wrap { text-align: center; margin-bottom: 32px; }
+    .logo-icon {
+      display: inline-flex;
+      align-items: center; justify-content: center;
+      width: 60px; height: 60px;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border-radius: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 0 32px rgba(0,212,255,.35);
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+    @keyframes pulse-glow {
+      0%,100% { box-shadow: 0 0 32px rgba(0,212,255,.35); }
+      50%      { box-shadow: 0 0 52px rgba(0,212,255,.6); }
+    }
+    .logo-icon svg { width:30px; height:30px; fill:#fff; }
+    .logo-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.5rem; font-weight: 800;
+      letter-spacing: .08em;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .logo-sub {
+      font-size: .72rem; letter-spacing: .18em;
+      text-transform: uppercase; color: var(--muted); margin-top: 4px;
+    }
+
+    .tab-bar {
+      display: flex;
+      background: rgba(0,0,0,.3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px; margin-bottom: 28px; gap: 4px;
+    }
+    .tab-btn {
+      flex: 1; padding: 10px;
+      font-family: 'Sora', sans-serif; font-size: .82rem; font-weight: 600;
+      letter-spacing: .06em; background: none; border: none;
+      border-radius: 7px; cursor: pointer; color: var(--muted);
+      transition: all .25s;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      color: #fff; box-shadow: 0 4px 16px rgba(0,119,255,.4);
+    }
+    .tab-btn:not(.active):hover { color: var(--accent); background: rgba(0,212,255,.06); }
+
+    .form-panel { display: none; animation: fadein .3s ease; }
+    .form-panel.active { display: block; }
+    @keyframes fadein { from{opacity:0;transform:translateX(8px)} to{opacity:1;transform:none} }
+
+    .field { margin-bottom: 20px; }
+    .field label {
+      display: block; font-size: .75rem; font-weight: 600;
+      letter-spacing: .1em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 8px;
+    }
+    .input-wrap { position: relative; }
+    .input-wrap .icon {
+      position: absolute; left: 14px; top: 50%;
+      transform: translateY(-50%);
+      width: 18px; height: 18px; color: var(--muted);
+      pointer-events: none; transition: color .2s;
+    }
+    .input-wrap input {
+      width: 100%;
+      padding: 13px 14px 13px 44px;
+      background: rgba(0,0,0,.35);
+      border: 1px solid var(--border);
+      border-radius: 10px; color: var(--white);
+      font-family: 'Sora', sans-serif; font-size: .9rem;
+      outline: none; transition: border-color .2s, box-shadow .2s;
+    }
+    .input-wrap input::placeholder { color: var(--muted); }
+    .input-wrap input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,212,255,.12), inset 0 0 12px rgba(0,212,255,.04);
+    }
+    .input-wrap:focus-within .icon { color: var(--accent); }
+
+    .eye-btn {
+      position: absolute; right: 14px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); padding: 0;
+      display: flex; align-items: center; transition: color .2s;
+    }
+    .eye-btn:hover { color: var(--accent); }
+
+    .select-wrap { position: relative; }
+    .select-wrap select {
+      width: 100%; padding: 13px 14px 13px 44px;
+      background: rgba(0,0,0,.35); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--white);
+      font-family: 'Sora', sans-serif; font-size: .9rem;
+      outline: none; appearance: none; cursor: pointer;
+      transition: border-color .2s;
+    }
+    .select-wrap select:focus { border-color: var(--accent); }
+    .select-wrap select option { background: var(--panel); }
+    .select-arrow {
+      position: absolute; right:14px; top:50%;
+      transform: translateY(-50%);
+      color: var(--muted); pointer-events:none;
+    }
+
+    .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .check-label {
+      display: flex; align-items: center; gap: 8px;
+      font-size: .8rem; color: var(--muted); cursor: pointer;
+    }
+    .check-label input[type=checkbox] { accent-color: var(--accent); width:14px; height:14px; }
+    .forgot { font-size: .8rem; color: var(--accent); text-decoration: none; transition: opacity .2s; }
+    .forgot:hover { opacity:.7; }
+
+    .btn-submit {
+      width: 100%; padding: 14px; border: none; border-radius: 10px;
+      font-family: 'Orbitron', monospace; font-size: .85rem;
+      font-weight: 700; letter-spacing: .1em; cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: transform .15s, box-shadow .2s;
+    }
+    .btn-submit::before {
+      content:''; position:absolute; inset:0;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      transition: opacity .2s;
+    }
+    .btn-submit.admin-btn::before {
+      background: linear-gradient(135deg, #7c3aed, #c026d3);
+    }
+    .btn-submit span {
+      position: relative; z-index:1; color: #fff;
+      display: flex; align-items:center; justify-content:center; gap:8px;
+    }
+    .btn-submit:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,119,255,.45); }
+    .btn-submit.admin-btn:hover { box-shadow: 0 8px 28px rgba(124,58,237,.45); }
+    .btn-submit:active { transform: translateY(0); }
+
+    .alert {
+      padding: 11px 14px; border-radius: 8px; font-size: .8rem;
+      margin-bottom: 18px; display: none; align-items: center; gap: 8px;
+      animation: fadein .2s ease;
+    }
+    .alert.error  { background:rgba(255,77,109,.12); border:1px solid rgba(255,77,109,.35); color:#ff8fa3; display:flex; }
+    .alert.success{ background:rgba(0,255,179,.1);  border:1px solid rgba(0,255,179,.3);  color:#00ffb3; display:flex; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 20px;
+      font-size: .65rem; font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase; margin-bottom: 18px;
+    }
+    .badge.user  { background:rgba(0,212,255,.12); color:var(--accent); border:1px solid rgba(0,212,255,.25); }
+    .badge.admin { background:rgba(192,38,211,.12); color:#d946ef; border:1px solid rgba(192,38,211,.25); }
+
+    .college-tag {
+      text-align: center; font-size: .65rem; color: var(--muted);
+      letter-spacing:.06em; margin-top: 28px; padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .college-tag span { color: var(--accent); font-weight:600; }
+
+    @media(max-width:520px){
+      .card { padding:32px 22px 28px; }
+      .logo-title { font-size:1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="blob blob1"></div>
+<div class="blob blob2"></div>
+<div class="blob blob3"></div>
+
+<div class="wrapper">
+  <div class="card">
+
+    <div class="logo-wrap">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5S13.38 11.5 12 11.5z"/>
+        </svg>
+      </div>
+      <div class="logo-title">SmartPath</div>
+      <div class="logo-sub">SNMV · Indoor Navigation System</div>
+    </div>
+
+    <div class="tab-bar" role="tablist">
+      <button class="tab-btn active" id="tab-user" role="tab" onclick="switchTab('user')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+        User Login
+      </button>
+      <button class="tab-btn" id="tab-admin" role="tab" onclick="switchTab('admin')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4zm0 4l5 2.2V11c0 3.5-2.3 6.8-5 8-2.7-1.2-5-4.5-5-8V7.2L12 5z"/></svg>
+        Admin Access
+      </button>
+    </div>
+
+    <!-- USER LOGIN -->
+    <div class="form-panel active" id="panel-user">
+      <div class="badge user">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4"/></svg>
+        User Portal
+      </div>
+      <div class="alert" id="user-alert">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+        <span id="user-alert-msg"></span>
+      </div>
+
+      <div class="field">
+        <label for="user-email">Email Address</label>
+        <div class="input-wrap">
+          <input type="email" id="user-email" placeholder="you@snmv.edu.in" autocomplete="email"/>
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="user-pass">Password</label>
+        <div class="input-wrap">
+          <input type="password" id="user-pass" placeholder="Enter your password"/>
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.8-2.2-5-5-5S7 3.2 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.7 1.4-3.1 3.1-3.1 1.7 0 3.1 1.4 3.1 3.1v2z"/></svg>
+          <button class="eye-btn" onclick="togglePwd('user-pass',this)" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5C21.3 7.6 17 4.5 12 4.5zm0 12.5c-2.8 0-5-2.2-5-5s2.2-5 5-5 5 2.2 5 5-2.2 5-5 5zm0-8c-1.7 0-3 1.3-3 3s1.3 3 3 3 3-1.3 3-3-1.3-3-3-3z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="check-label"><input type="checkbox" id="user-remember"> Remember me</label>
+        <a href="#" class="forgot">Forgot password?</a>
+      </div>
+
+      <button class="btn-submit" id="user-btn" onclick="handleLogin('user')">
+        <span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M11 7L9.6 8.4l2.6 2.6H2v2h10.2l-2.6 2.6L11 17l5-5-5-5zm9 12h-8v2h8c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-8v2h8v14z"/></svg>
+          SIGN IN
+        </span>
+      </button>
+      <div style="text-align:center;margin-top:20px;font-size:.8rem;color:var(--muted);">
+        New user? <a href="index.html" style="color:var(--accent);font-weight:600;">Go to Home</a>
+      </div>
+    </div>
+
+    <!-- ADMIN LOGIN -->
+    <div class="form-panel" id="panel-admin">
+      <div class="badge admin">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4z"/></svg>
+        Admin Access
+      </div>
+      <div class="alert" id="admin-alert">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+        <span id="admin-alert-msg"></span>
+      </div>
+
+      <div class="field">
+        <label for="admin-id">Admin ID</label>
+        <div class="input-wrap">
+          <input type="text" id="admin-id" placeholder="ADM-XXXXXX" autocomplete="off"/>
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="admin-email">Admin Email</label>
+        <div class="input-wrap">
+          <input type="email" id="admin-email" placeholder="admin@snmv.edu.in" autocomplete="off"/>
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="admin-pass">Admin Password</label>
+        <div class="input-wrap">
+          <input type="password" id="admin-pass" placeholder="Enter admin password"/>
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.8-2.2-5-5-5S7 3.2 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.7 1.4-3.1 3.1-3.1 1.7 0 3.1 1.4 3.1 3.1v2z"/></svg>
+          <button class="eye-btn" onclick="togglePwd('admin-pass',this)" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5C21.3 7.6 17 4.5 12 4.5zm0 12.5c-2.8 0-5-2.2-5-5s2.2-5 5-5 5 2.2 5 5-2.2 5-5 5zm0-8c-1.7 0-3 1.3-3 3s1.3 3 3 3 3-1.3 3-3-1.3-3-3-3z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Admin Role</label>
+        <div class="select-wrap input-wrap">
+          <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4z"/></svg>
+          <select id="admin-role">
+            <option value="">— Select Role —</option>
+            <option value="super">Super Admin</option>
+            <option value="map_manager">Map Manager</option>
+            <option value="user_manager">User Manager</option>
+            <option value="reports">Reports &amp; Analytics</option>
+          </select>
+          <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="check-label"><input type="checkbox" id="admin-remember"> Keep session</label>
+        <a href="#" class="forgot">Reset credentials</a>
+      </div>
+
+      <button class="btn-submit admin-btn" id="admin-btn" onclick="handleLogin('admin')">
+        <span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4zm0 4l5 2.2V11c0 3.5-2.3 6.8-5 8-2.7-1.2-5-4.5-5-8V7.2L12 5z"/></svg>
+          ADMIN SIGN IN
+        </span>
+      </button>
+      <div style="text-align:center;margin-top:20px;font-size:.8rem;color:var(--muted);">
+        Restricted access. <a href="#" style="color:var(--accent);font-weight:600;">Contact IT Support</a>
+      </div>
+    </div>
+
+    <div class="college-tag">
+      <span>SNMV College of Arts &amp; Science</span> &middot; Coimbatore<br>
+      Affiliated to Bharathiar University &middot; BSc IT Final Year Project
+    </div>
+
+  </div>
+</div>
+
+<!-- SUCCESS MODAL -->
+<div id="modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;align-items:center;justify-content:center;">
+  <div style="background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:40px;max-width:360px;width:90%;text-align:center;animation:rise .4s ease;">
+    <div id="modal-icon" style="font-size:3.5rem;margin-bottom:14px;"></div>
+    <h2 id="modal-title" style="font-family:'Orbitron',monospace;font-size:1.1rem;margin-bottom:10px;color:var(--white);"></h2>
+    <p id="modal-msg" style="font-size:.83rem;color:var(--muted);margin-bottom:26px;line-height:1.7;white-space:pre-line;"></p>
+    <button onclick="closeModal()" style="padding:11px 36px;background:linear-gradient(135deg,var(--accent2),var(--accent));border:none;border-radius:8px;color:#fff;font-family:'Orbitron',monospace;font-size:.8rem;font-weight:700;cursor:pointer;letter-spacing:.08em;">CONTINUE</button>
+  </div>
+</div>
+
+<script>
+  const EYE_OPEN  = '<path d="M12 4.5C7 4.5 2.7 7.6 1 12c1.7 4.4 6 7.5 11 7.5s9.3-3.1 11-7.5C21.3 7.6 17 4.5 12 4.5zm0 12.5c-2.8 0-5-2.2-5-5s2.2-5 5-5 5 2.2 5 5-2.2 5-5 5zm0-8c-1.7 0-3 1.3-3 3s1.3 3 3 3 3-1.3 3-3-1.3-3-3-3z"/>';
+  const EYE_CLOSE = '<path d="M11.8 10.9c-.17-.42-.5-.75-.92-.92L11 10l.03-.12A2 2 0 0114 12a2 2 0 01-.58 1.41L11.8 10.9zM9.13 9.13A3.97 3.97 0 008 12c0 2.21 1.79 4 4 4a3.97 3.97 0 002.87-1.13L9.13 9.13zM21.07 2.39L19.66.97 2.39 18.24l1.41 1.41 3.39-3.39A11.5 11.5 0 0012 17.5c5 0 9.27-3.11 11-7.5a11.6 11.6 0 00-4.05-5.57l2.12-2.04zM12 6.5a5.5 5.5 0 015.44 6.36l-1.6-1.6A3.5 3.5 0 008.74 7.3L7.14 5.69A11.4 11.4 0 0112 4.5zm0 1a3.5 3.5 0 013.5 3.5 3.5 3.5 0 01-.18 1.06L12 7.14A3.5 3.5 0 0010.5 6.5H12z"/>';
+
+  function switchTab(tab) {
+    ['user','admin'].forEach(t => {
+      document.getElementById('tab-'+t).classList.toggle('active', t===tab);
+      document.getElementById('panel-'+t).classList.toggle('active', t===tab);
+    });
+    clearAlerts();
+  }
+
+  function clearAlerts() {
+    ['user-alert','admin-alert'].forEach(id => {
+      const el = document.getElementById(id);
+      el.className = 'alert';
+    });
+  }
+
+  function showAlert(type, msg) {
+    const el = document.getElementById(type+'-alert');
+    document.getElementById(type+'-alert-msg').textContent = msg;
+    el.className = 'alert error';
+  }
+
+  function togglePwd(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    const hiding = inp.type === 'text';
+    inp.type = hiding ? 'password' : 'text';
+    btn.querySelector('svg').innerHTML = hiding ? EYE_OPEN : EYE_CLOSE;
+  }
+
+  function validate(type) {
+    if (type === 'user') {
+      const email = document.getElementById('user-email').value.trim();
+      const pass  = document.getElementById('user-pass').value;
+      if (!email) { showAlert('user','Please enter your email address.'); return false; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showAlert('user','Please enter a valid email address.'); return false; }
+      if (!pass)  { showAlert('user','Please enter your password.'); return false; }
+      if (pass.length < 6) { showAlert('user','Password must be at least 6 characters.'); return false; }
+      return true;
+    } else {
+      const id   = document.getElementById('admin-id').value.trim();
+      const email= document.getElementById('admin-email').value.trim();
+      const pass = document.getElementById('admin-pass').value;
+      const role = document.getElementById('admin-role').value;
+      if (!id)    { showAlert('admin','Please enter your Admin ID.'); return false; }
+      if (!email) { showAlert('admin','Please enter your admin email.'); return false; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showAlert('admin','Invalid admin email address.'); return false; }
+      if (!pass)  { showAlert('admin','Please enter your admin password.'); return false; }
+      if (!role)  { showAlert('admin','Please select your admin role.'); return false; }
+      return true;
+    }
+  }
+
+  function handleLogin(type) {
+    clearAlerts();
+    if (!validate(type)) return;
+
+    const btnId = type + '-btn';
+    const btn = document.getElementById(btnId);
+    const origHTML = btn.innerHTML;
+    btn.innerHTML = '<span><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="animation:spin .7s linear infinite"><path d="M12 4V2C6.5 2 2 6.5 2 12h2c0-4.4 3.6-8 8-8z"/></svg>&nbsp;AUTHENTICATING...</span>';
+    btn.disabled = true;
+
+    setTimeout(() => {
+      btn.innerHTML = origHTML;
+      btn.disabled = false;
+      if (type === 'user') {
+        window._loginType = 'user';
+        showModal('✅', 'Welcome to SmartPath!',
+          'You are signed in as a User.\nNavigate indoor spaces with precision.');
+      } else {
+        const role = document.getElementById('admin-role');
+        const roleText = role.options[role.selectedIndex].text;
+        window._loginType = 'admin';
+        showModal('🛡️', 'Admin Access Granted',
+          'Welcome, ' + roleText + '.\nYou have accessed the SmartPath Admin Dashboard.');
+      }
+    }, 1800);
+  }
+
+  function showModal(icon, title, msg) {
+    document.getElementById('modal-icon').textContent = icon;
+    document.getElementById('modal-title').textContent = title;
+    document.getElementById('modal-msg').textContent = msg;
+    document.getElementById('modal-overlay').style.display = 'flex';
+  }
+  function closeModal() {
+    document.getElementById('modal-overlay').style.display = 'none';
+    if (window._loginType === 'user') {
+      window.location.href = 'index.html';
+    } else if (window._loginType === 'admin') {
+      window.location.href = 'smartpath_admin_mapdata.html';
+    }
+  }
+
+  document.getElementById('modal-overlay').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // Enter key support
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      const active = document.querySelector('.form-panel.active');
+      if (active.id === 'panel-user') handleLogin('user');
+      else handleLogin('admin');
+    }
+  });
+
+  const style = document.createElement('style');
+  style.textContent = '@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}';
+  document.head.appendChild(style);
+</script>
+</body>
+</html>
